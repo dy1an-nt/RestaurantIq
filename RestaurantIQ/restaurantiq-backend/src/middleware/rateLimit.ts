@@ -4,7 +4,7 @@ import { JWTPayload } from 'jose';
 import { loadEnv } from '../config/env';
 
 /**
- * Rate limiting for the Claude-powered endpoints (Sprint N).
+ * Rate limiting for the Claude-powered endpoints.
  *
  * `/api/insights` and `/api/marketing` each call the Anthropic API, so an
  * abusive or buggy client could run up real cost. This limiter caps how often a

@@ -11,7 +11,7 @@ import { utcDateDaysAgo } from '../lib/dates';
 
 const router = Router();
 // Authenticate first so the rate limiter can key on the user id, then cap how
-// often this Claude-powered endpoint can be called (cost protection — Sprint N),
+// often this Claude-powered endpoint can be called (cost protection),
 // then resolve the caller's restaurant.
 router.use(authMiddleware);
 router.use(createAiRateLimiter());

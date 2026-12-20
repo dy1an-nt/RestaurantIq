@@ -18,7 +18,7 @@ interface NavSection {
   items: NavItem[];
 }
 
-// Grouped, owner-first navigation (Sprint S). Channel Margins is folded into the
+// Grouped, owner-first navigation. Channel Margins is folded into the
 // Margins page (tabs); Sync Health is developer-only (appended below when dev
 // mode is on); the two "Advisor" items are renamed so their purpose is obvious.
 const navSections: NavSection[] = [

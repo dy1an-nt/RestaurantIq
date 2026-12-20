@@ -3,7 +3,7 @@ import { apiJson } from './api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 /**
- * Data-freshness hook (Sprint R, review R8).
+ * Data-freshness hook.
  *
  * Analytics in this app are computed from imported POS/delivery data, so a
  * number is only as trustworthy as the last successful sync. This hook reads

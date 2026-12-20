@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 /**
- * Accessible info tooltip (Sprint S, review R8 / trust).
+ * Accessible info tooltip.
  *
  * Used to answer "what does this number mean / where did it come from" right
  * next to the metric, so an owner never has to guess. Built for keyboard and

@@ -21,7 +21,7 @@ type InsightLink = 'analytics' | 'forecast' | 'margins' | 'menu' | 'alerts';
 type InsightStatus = 'active' | 'completed' | 'dismissed';
 
 interface Insight {
-  // Persisted insights (Sprint U) carry an id + lifecycle fields; the
+  // Persisted insights carry an id + lifecycle fields; the
   // non-persisted "not enough data yet" fallback does not, so all are optional
   // and cards without an id simply don't get workflow buttons.
   id?: string;
@@ -75,7 +75,7 @@ const PRIORITY_CONFIG: Record<Priority, { label: string; chip: string; border: s
 
 // ─── Link config ──────────────────────────────────────────────────────────────
 // Each insight points at exactly one real route so the owner can investigate it
-// in one click (Sprint T3). Keep the enum in sync with the backend InsightLink.
+// in one click. Keep the enum in sync with the backend InsightLink.
 
 const LINK_CONFIG: Record<InsightLink, { label: string; to: string }> = {
   analytics: { label: 'See Analytics',         to: '/analytics' },
@@ -112,7 +112,7 @@ function getCategoryConfig(category: string): CategoryConfig {
   return CATEGORY_CONFIG[category as InsightCategory] ?? FALLBACK_CATEGORY;
 }
 
-// ─── Status tabs (Sprint U Phase 2) ───────────────────────────────────────────
+// ─── Status tabs ───────────────────────────────────────────
 
 const STATUS_TABS: { key: InsightStatus; label: string }[] = [
   { key: 'active',    label: 'Active' },
@@ -172,7 +172,7 @@ const SkeletonCard = () => (
   </div>
 );
 
-// ─── Explainability bar (Sprint T4) ─────────────────────────────────────────────
+// ─── Explainability bar ─────────────────────────────────────────────
 
 const CONFIDENCE_CHIP: Record<InsightsMeta['confidence'], string> = {
   high:   'bg-green-50 text-green-700 border border-green-200',
@@ -333,7 +333,7 @@ const InsightCard = ({ insight, rank, tab, isNew, pending, onSetStatus }: Insigh
         </Link>
       </div>
 
-      {/* Workflow actions (Sprint U Phase 2) — persisted insights only */}
+      {/* Workflow actions, persisted insights only */}
       {insight.id && (
         <div className="border-t border-line px-5 py-3 flex items-center gap-2">
           {tab === 'active' ? (
@@ -438,7 +438,7 @@ const InsightsPanel = () => {
     return cleanup;
   }, [load, tab]);
 
-  // On-demand regeneration (Sprint U): POST /refresh is the only call here that
+  // On-demand regeneration: POST /refresh is the only call here that
   // spends Claude money — a plain GET is just a table read now. Failures keep
   // the current list on screen instead of nuking it to an error state.
   const refresh = async () => {
@@ -523,7 +523,7 @@ const InsightsPanel = () => {
         )}
       </div>
 
-      {/* Status tabs (Sprint U Phase 2) */}
+      {/* Status tabs */}
       <div className="flex gap-1 bg-canvas border border-line rounded-lg p-1 w-fit">
         {STATUS_TABS.map((t) => (
           <button

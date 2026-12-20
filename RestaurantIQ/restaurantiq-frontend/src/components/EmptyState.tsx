@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Icon, { IconName } from './Icons';
 
 /**
- * Standard empty state (Sprint S, review L8).
+ * Standard empty state.
  *
  * The review found only 6/18 data views had explicit empty-state handling, and
  * those that did were styled ad hoc. This is the one shared treatment: an icon,

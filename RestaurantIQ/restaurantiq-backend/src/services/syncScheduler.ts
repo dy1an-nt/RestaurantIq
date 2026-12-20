@@ -1,8 +1,7 @@
 /**
- * Per-integration sync execution (Sprint L, split in L+).
+ * Per-integration sync execution.
  *
- * Before this, analytics only refreshed when a user pressed "Run sync". This
- * service makes synchronization automatic, observable, and resilient while
+ * This service makes synchronization automatic, observable, and resilient while
  * keeping SCHEDULING concerns separate from provider INGESTION logic — the
  * actual Square/DoorDash pulls still live in their own services. This module
  * decides *whether* and *one-at-a-time* a single sync runs, and records the
@@ -10,8 +9,8 @@
  *
  * It does NOT own the *when*. The timer, leader election, retry dispatch, and
  * concurrency budget all live in ./scheduler/index.ts, which is the only
- * module server.ts starts. A duplicate timer loop lived here until L+ and was
- * removed: it had no leader election, so every instance ran it at once.
+ * module server.ts starts. Keep timers out of this file: a loop here would have
+ * no leader election, so every instance would run it at once.
  *
  * Responsibilities:
  *   - discover active integrations across all restaurants
@@ -299,7 +298,7 @@ const isAuthError = (message: string): boolean =>
  * Never throws — every failure is captured into the returned outcome and the
  * status table, so a caller iterating many integrations is fully isolated.
  *
- * Sprint L+ additions:
+ * Job tracking:
  *   - Creates a sync_jobs row for every attempt (audit trail + retry state).
  *   - Computes retry backoff for transient failures (not auth/disconnect).
  *   - Accepts retryCount so retry dispatches increment the counter correctly.
@@ -386,7 +385,7 @@ export const syncIntegration = async (
       jobId,
     });
     // Regenerate persisted AI insights AFTER the lock is released, outside the
-    // sync timeout budget, fire-and-forget (Sprint U). Its internal frequency
+    // sync timeout budget, fire-and-forget. Its internal frequency
     // guard (default 6 h) keeps 15-minute sync cadence from meaning 15-minute
     // Claude spend.
     runInsightsGeneration(restaurantId);

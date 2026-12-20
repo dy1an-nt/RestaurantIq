@@ -1,5 +1,5 @@
 /**
- * Structured event logger for the distributed sync scheduler (Sprint L+).
+ * Structured event logger for the distributed sync scheduler.
  *
  * All scheduler events are emitted as JSON lines to stderr (console.error),
  * which keeps them out of stdout and lets log aggregators (Render, Datadog,

@@ -2,7 +2,7 @@ import morgan from 'morgan';
 import { RequestHandler } from 'express';
 
 /**
- * Structured HTTP request logging (Sprint N).
+ * Structured HTTP request logging.
  *
  * Uses morgan. In production we emit one JSON line per request (method, route,
  * status, response time) so log aggregators can parse fields without regex —

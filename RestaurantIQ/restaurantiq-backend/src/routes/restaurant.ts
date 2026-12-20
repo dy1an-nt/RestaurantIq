@@ -16,9 +16,9 @@ const router = express.Router();
 // All restaurant routes require authentication
 router.use(authMiddleware);
 
-// Creating a restaurant: `name` is the only hard requirement (review H2 flagged
-// that the controller trusted it unconditionally). Connection flags/ids are
-// optional and default in the controller.
+// Creating a restaurant: `name` is the only hard requirement, validated here
+// because the controller trusts the body. Connection flags/ids are optional and
+// default in the controller.
 const createRestaurantSchema = z.object({
   name: z.string().trim().min(1, 'name is required').max(200, 'name must be 200 characters or fewer'),
   location: z.string().max(300).optional(),

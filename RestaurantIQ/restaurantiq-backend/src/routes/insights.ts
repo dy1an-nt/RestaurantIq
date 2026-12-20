@@ -20,7 +20,7 @@ router.use(authMiddleware);
 router.use(requireRestaurant());
 
 // Only the endpoints that can trigger a Claude call sit behind the AI rate
-// limiter. GET is a table read since Sprint U — limiting it would throttle
+// limiter. GET is a table read, so limiting it would throttle
 // plain page loads for no cost benefit.
 const aiLimiter = createAiRateLimiter();
 
@@ -33,7 +33,7 @@ const listQuerySchema = z.enum(['active', 'completed', 'dismissed', 'expired']);
 /**
  * GET /api/insights[?status=active|completed|dismissed|expired]
  *
- * Reads persisted insights (Sprint U) — no Claude call, so p95 is a DB lookup
+ * Reads persisted insights. No Claude call, so p95 is a DB lookup
  * instead of a 25 s model round-trip. `meta` is the stored explainability
  * block from the last generation. Lazy backfill: a restaurant that has never
  * generated (fresh deploy, new signup) generates once inline so the first

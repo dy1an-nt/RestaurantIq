@@ -7,11 +7,10 @@ import { toUtcDateString, utcDateDaysAgo } from './dates';
  *
  * The `days=N` query param must resolve to the SAME [from, to] range no
  * matter which downstream query consumes it (orders' timestamp filter,
- * daily_summaries' date filter). Before this existed, /api/analytics/dashboard
- * derived `from` twice — once as a date string for daily_summaries, once as a
- * timestamp offset for orders — and the two could disagree, which silently
- * narrowed hourlyDistribution relative to revenueTrend and skewed AOV. Every
- * caller must go through resolveWindow() instead of computing dates inline.
+ * daily_summaries' date filter). Deriving `from` separately for each query
+ * lets the date string and the timestamp offset disagree, which silently
+ * narrows hourlyDistribution relative to revenueTrend and skews AOV. Every
+ * caller goes through resolveWindow() instead of computing dates inline.
  */
 export const ALLOWED_WINDOW_DAYS = [7, 30, 90] as const;
 export type WindowDays = (typeof ALLOWED_WINDOW_DAYS)[number];

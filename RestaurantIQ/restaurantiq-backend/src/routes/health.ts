@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 /**
- * Health check endpoint (Sprint N).
+ * Health check endpoint.
  *
  * Returns a plain status object (NOT the `{ data, error }` envelope) suitable
  * for platform health checks (Render) and uptime monitors:

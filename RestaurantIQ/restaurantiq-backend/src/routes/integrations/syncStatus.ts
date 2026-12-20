@@ -39,7 +39,7 @@ interface ProviderHealth {
  *
  * Returns per-provider sync health for the calling user's restaurant so the
  * Integrations page can show whether data is current, when it last refreshed,
- * and whether intervention is required (Sprint L, Goal 3).
+ * and whether intervention is required.
  *
  * Connection state is derived from the restaurant row; the rest comes from the
  * integration_sync_status table the scheduler maintains. A provider with no
@@ -95,7 +95,7 @@ router.get('/sync-status', async (req: Request, res: Response) => {
 /**
  * GET /api/integrations/sync-metrics
  *
- * Full scheduler + sync health for the calling user's restaurant (Sprint L+).
+ * Full scheduler + sync health for the calling user's restaurant.
  * Includes:
  *   - scheduler: leader identity + last-tick metadata (global, from scheduler_state)
  *   - metrics: aggregate counts/rates scoped to this restaurant's sync_jobs
