@@ -1,4 +1,5 @@
 import { supabase } from '../db';
+import { utcDateDaysAgo } from '../lib/dates';
 
 export interface ForecastItem {
   menu_item_id: string;
@@ -45,9 +46,8 @@ export interface ForecastInputs {
 }
 
 export async function fetchForecastInputs(restaurantId: string): Promise<ForecastInputs> {
-  const since = new Date();
-  since.setDate(since.getDate() - 56); // fetch up to 56 days to support custom trailingDays
-  const sinceStr = since.toISOString().split('T')[0];
+  // Up to 56 days, enough for any supported trailingDays.
+  const sinceStr = utcDateDaysAgo(56);
 
   const { data: menuItems, error: mErr } = await supabase
     .from('menu_items')
@@ -107,9 +107,7 @@ export function buildForecast(
   const today = new Date();
   const trailingDates: string[] = [];
   for (let i = trailingDays - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    trailingDates.push(d.toISOString().split('T')[0]);
+    trailingDates.push(utcDateDaysAgo(i, today));
   }
   const last7Dates = trailingDates.slice(-7);
 

@@ -1,5 +1,6 @@
 import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
+import { utcDaysAgo } from '../lib/dates';
 
 // ---------------------------------------------------------------------------
 // Channel Margin Service
@@ -176,8 +177,7 @@ export async function analyzeChannelMargins(
   if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
 
   // 2. Last-30-day orders (id + source + ordered_at only — no PII, no totals)
-  const since = new Date();
-  since.setDate(since.getDate() - 30);
+  const since = utcDaysAgo(30);
 
   const { data: orders, error: oErr } = await supabase
     .from('orders')

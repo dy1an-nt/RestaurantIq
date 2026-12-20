@@ -1,5 +1,6 @@
 import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
+import { utcDateDaysAgo } from '../lib/dates';
 
 // ---------------------------------------------------------------------------
 // Margin Analysis Service
@@ -88,9 +89,7 @@ export async function analyzeMargins(restaurantId: string): Promise<MarginAnalys
 
   if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
 
-  const since = new Date();
-  since.setDate(since.getDate() - 30);
-  const sinceStr = since.toISOString().split('T')[0];
+  const sinceStr = utcDateDaysAgo(30);
 
   const { data: summaries, error: sErr } = await supabase
     .from('daily_summaries')

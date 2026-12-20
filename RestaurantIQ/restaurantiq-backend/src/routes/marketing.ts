@@ -7,6 +7,7 @@ import { ApiError } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
 import { createAiRateLimiter } from '../middleware/rateLimit';
 import { generateMarketingCopy } from '../services/marketingService';
+import { utcDateDaysAgo } from '../lib/dates';
 
 const router = Router();
 // Authenticate first so the rate limiter can key on the user id, then cap how
@@ -49,9 +50,7 @@ router.post(
   }
 
   // Gather last-30-days performance data for this specific item.
-  const since = new Date();
-  since.setDate(since.getDate() - 30);
-  const sinceStr = since.toISOString().split('T')[0];
+  const sinceStr = utcDateDaysAgo(30);
 
   const { data: summaries, error: sErr } = await supabase
     .from('daily_summaries')

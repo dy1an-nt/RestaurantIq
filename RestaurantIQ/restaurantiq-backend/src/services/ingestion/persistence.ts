@@ -17,6 +17,7 @@
 import { supabase } from '../../db';
 import { generateAlerts } from '../alertsService';
 import { MenuItemRow, OrderSource, NormalizedOrder } from './types';
+import { toUtcDateString } from '../../lib/dates';
 
 /**
  * PostgREST silently caps an unranged `select()` (commonly 1000 rows) with no
@@ -262,8 +263,6 @@ export const upsertOrders = async (
   return { count, insertedDates: Array.from(insertedDates) };
 };
 
-const isoDate = (d: Date): string => d.toISOString().split('T')[0];
-
 /** How far back the one-time coverage bootstrap recomputes, and the floor any
  * backdated top-up is clamped to. */
 const COVERAGE_BOOTSTRAP_DAYS = 90;
@@ -290,8 +289,8 @@ async function recomputeRange(
 ): Promise<{ from: string; to: string; orderCount: number }> {
   const fromIso = from.toISOString();
   const toIso = to.toISOString();
-  const fromDate = isoDate(from);
-  const toDate = isoDate(to);
+  const fromDate = toUtcDateString(from);
+  const toDate = toUtcDateString(to);
 
   const orders = await selectPaged<{ id: string; ordered_at: string }>(
     'orders',
@@ -418,7 +417,7 @@ export const refreshDailySummaries = async (
 ): Promise<{ from: string; to: string; orderCount: number }> => {
   const target = new Date(now);
   target.setUTCDate(target.getUTCDate() - COVERAGE_BOOTSTRAP_DAYS);
-  const targetDate = isoDate(target);
+  const targetDate = toUtcDateString(target);
 
   let from: Date;
   let to: Date;
@@ -472,7 +471,7 @@ export const refreshDailySummaries = async (
   // target so this can never re-walk further back than the bootstrap already
   // guaranteed.
   if (!opts.from && !bootstrapping && opts.insertedOrderDates && opts.insertedOrderDates.length > 0) {
-    const steadyFromDate = isoDate(from);
+    const steadyFromDate = toUtcDateString(from);
     const olderDates = opts.insertedOrderDates.filter((d) => d < steadyFromDate);
     if (olderDates.length > 0) {
       const minOlderDate = olderDates.reduce((a, b) => (a < b ? a : b));

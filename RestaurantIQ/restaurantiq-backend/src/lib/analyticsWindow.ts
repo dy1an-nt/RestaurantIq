@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toUtcDateString, utcDateDaysAgo } from './dates';
 
 /**
  * Single source of truth for the analytics dashboard's selectable time
@@ -41,8 +42,6 @@ export interface ResolvedWindow {
   fromIso: string;
 }
 
-const toUtcDateString = (d: Date): string => d.toISOString().split('T')[0];
-
 /**
  * Resolve a window size into concrete UTC date boundaries. Pure — no clock
  * reads, no I/O — so it is trivially unit-testable and deterministic under
@@ -53,8 +52,7 @@ const toUtcDateString = (d: Date): string => d.toISOString().split('T')[0];
  */
 export const resolveWindow = (days: WindowDays, now: Date): ResolvedWindow => {
   const to = toUtcDateString(now);
-  const fromDate = new Date(now.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
-  const from = toUtcDateString(fromDate);
+  const from = utcDateDaysAgo(days - 1, now);
   return {
     days,
     from,
