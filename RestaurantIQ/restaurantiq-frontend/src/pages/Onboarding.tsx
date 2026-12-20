@@ -109,7 +109,6 @@ const Onboarding = () => {
       await apiJson('/api/integrations/square/connect', {
         method: 'POST',
         body: JSON.stringify({
-          restaurant_id: restaurant.id,
           location_id: locationId.trim(),
           access_token: accessToken.trim(),
         }),
@@ -132,7 +131,7 @@ const Onboarding = () => {
     try {
       const synced = await apiJson<{ catalogCount: number; orderCount: number }>(
         '/api/integrations/square/sync',
-        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+        { method: 'POST' },
       );
       setSyncSuccess({ catalogCount: synced.catalogCount, orderCount: synced.orderCount });
     } catch (err: any) {

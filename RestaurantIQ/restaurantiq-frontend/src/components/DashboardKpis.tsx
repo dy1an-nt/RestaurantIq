@@ -60,7 +60,7 @@ const DashboardKpis = () => {
       try {
         const [analyticsRes, itemsRes] = await Promise.all([
           apiFetch('/api/analytics/dashboard', { signal: controller.signal }),
-          apiFetch(`/api/restaurants/${restaurant.id}/menu-items`, { signal: controller.signal }),
+          apiFetch('/api/menu-items', { signal: controller.signal }),
         ]);
         const analyticsBody = (await analyticsRes.json()) as { data: AnalyticsDashboard | null };
         const itemsBody = (await itemsRes.json()) as { data: unknown[] | null };
