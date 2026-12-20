@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * Developer-mode flag (Sprint S, review R14 / §5).
+ * Developer-mode flag.
  *
  * Engineering-only surfaces (Sync Health — a distributed-scheduler observability
  * page that's for the engineer, not the restaurant owner) are hidden from the

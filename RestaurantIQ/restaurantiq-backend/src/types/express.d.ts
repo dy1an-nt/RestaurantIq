@@ -2,7 +2,7 @@ import { JWTPayload } from 'jose';
 import { ResolvedRestaurant } from '../middleware/requireRestaurant';
 
 /**
- * Global Express Request augmentation (Sprint R).
+ * Global Express Request augmentation.
  *
  * `user` is set by authMiddleware; `restaurant`/`restaurantId` are set by
  * requireRestaurant. Declaring them here once lets handlers read `req.user`,

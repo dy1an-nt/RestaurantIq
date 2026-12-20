@@ -58,7 +58,7 @@ router.get('/status', (_req: Request, res: Response) => {
  *
  * Persists the Square location + access token onto the restaurant row. Tokens
  * are AES-GCM encrypted at rest (lib/tokenCrypto). The optional refresh_token /
- * expires_in enable the automatic refresh flow (Sprint K) — sandbox PAT-style
+ * expires_in enable the automatic refresh flow. Sandbox PAT-style
  * tokens won't have them, in which case the integration behaves as before.
  */
 router.post('/connect', validateBody(connectSchema), ...ownRestaurant, async (req: Request, res: Response) => {

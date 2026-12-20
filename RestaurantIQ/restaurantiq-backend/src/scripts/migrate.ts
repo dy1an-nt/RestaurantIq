@@ -1,5 +1,5 @@
 /**
- * Repeatable SQL migration runner (Sprint N).
+ * Repeatable SQL migration runner.
  *
  * Replaces the previous "paste SQL into the Supabase SQL editor" workflow with a
  * deterministic, tracked process. Reads the numbered `.sql` files in

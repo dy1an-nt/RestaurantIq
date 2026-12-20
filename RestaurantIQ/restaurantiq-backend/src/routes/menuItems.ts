@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { requireRestaurant, requireRestaurantMatch } from '../middleware/requireRestaurant';
 import { ApiError } from '../middleware/errorHandler';
+import { utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
 
 const router = Router();
 
@@ -61,17 +62,13 @@ router.get('/:restaurantId/menu-items', matchParam, async (req: Request, res: Re
   if (itemsErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: itemsErr });
 
   const today = new Date();
-  const start30 = new Date(today);
-  start30.setDate(start30.getDate() - 30);
-  const start14 = new Date(today);
-  start14.setDate(start14.getDate() - 14);
-  const iso = (d: Date) => d.toISOString().split('T')[0];
+  const start14 = utcDaysAgo(14, today);
 
   const { data: summaries, error: sumErr } = await supabase
     .from('daily_summaries')
     .select('menu_item_id, date, total_quantity, total_revenue_cents, total_orders')
     .eq('restaurant_id', restaurantId)
-    .gte('date', iso(start30));
+    .gte('date', utcDateDaysAgo(30, today));
 
   if (sumErr) throw new ApiError(500, 'Failed to fetch summaries', { cause: sumErr });
 

@@ -1,4 +1,5 @@
 import { supabase } from '../db';
+import { toUtcDateString, utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -65,21 +66,13 @@ const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
   const now = new Date();
 
   // current window: today back to 6 days ago  (0 <= age <= 6)
-  const currentStart = new Date(now);
-  currentStart.setUTCDate(currentStart.getUTCDate() - 6);
-
+  const currentStartDate = utcDateDaysAgo(6, now);
   // prior window: 7 days ago back to 13 days ago  (7 <= age <= 13)
-  const priorStart = new Date(now);
-  priorStart.setUTCDate(priorStart.getUTCDate() - 13);
-
-  const currentStartDate = currentStart.toISOString().split('T')[0];
-  const priorStartDate = priorStart.toISOString().split('T')[0];
-  const todayDate = now.toISOString().split('T')[0];
+  const priorStartDate = utcDateDaysAgo(13, now);
+  const todayDate = toUtcDateString(now);
 
   // prior window ends the day before current window starts
-  const priorEndDate = new Date(currentStart);
-  priorEndDate.setUTCDate(priorEndDate.getUTCDate() - 1);
-  const priorEndDateStr = priorEndDate.toISOString().split('T')[0];
+  const priorEndDateStr = utcDateDaysAgo(7, now);
 
   const { data: rows, error } = await supabase
     .from('daily_summaries')
@@ -136,8 +129,7 @@ const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
  * formatted as `${type}|${menu_item_id ?? ''}`.
  */
 const fetchRecentAlertKeys = async (restaurantId: string): Promise<Set<string>> => {
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 7);
+  const sevenDaysAgo = utcDaysAgo(7);
 
   const { data, error } = await supabase
     .from('alerts')
@@ -260,10 +252,9 @@ const evaluateAlerts = (items: ItemStats[]): AlertCandidate[] => {
 // Returns the ISO date string (YYYY-MM-DD) of the Monday of the current UTC week.
 // Used as the week bucket in dedup_key so only one alert per type/item fires per week.
 const getWeekStart = (): string => {
-  const d = new Date();
-  const day = d.getUTCDay(); // 0 = Sunday, 1 = Monday, …, 6 = Saturday
-  d.setUTCDate(d.getUTCDate() - (day === 0 ? 6 : day - 1));
-  return d.toISOString().split('T')[0];
+  const now = new Date();
+  const day = now.getUTCDay(); // 0 = Sunday, 1 = Monday, …, 6 = Saturday
+  return utcDateDaysAgo(day === 0 ? 6 : day - 1, now);
 };
 
 export const generateAlerts = async (restaurantId: string): Promise<number> => {

@@ -1,5 +1,5 @@
 /**
- * Sync metrics aggregator (Sprint L+).
+ * Sync metrics aggregator.
  *
  * Aggregates data from sync_jobs for a single restaurant. Called by the
  * sync-metrics API route — all results are scoped to the calling user's

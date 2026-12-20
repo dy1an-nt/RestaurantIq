@@ -1,5 +1,5 @@
 /**
- * Leader election for the distributed sync scheduler (Sprint L+).
+ * Leader election for the distributed sync scheduler.
  *
  * WHY a dedicated pg.Client instead of supabase-js:
  *   supabase-js talks to Supabase via PostgREST over HTTP. Each query goes

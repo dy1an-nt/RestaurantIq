@@ -1,5 +1,5 @@
 /**
- * Distributed sync scheduler — tick driver and lifecycle (Sprint L+).
+ * Distributed sync scheduler: tick driver and lifecycle.
  *
  * This module coordinates the scheduler loop for the leader instance. On every
  * tick it:

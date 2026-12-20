@@ -131,11 +131,10 @@ export class EncryptionKeyMismatchError extends Error {
  * EncryptionKeyMismatchError when a value that looks encrypted (contains ':')
  * cannot be decrypted with any configured key.
  *
- * It used to pass the raw ciphertext through on failure, which sent ciphertext
- * to the provider as a bearer credential; the resulting 401 was then classified
- * as token_expired and surfaced as "customer needs to reconnect" — a wrong
- * diagnosis for what is actually a key-rotation/config mistake. Failing loudly
- * here is the fix (engineering review H2).
+ * It throws rather than passing the ciphertext through: ciphertext sent to the
+ * provider as a bearer credential comes back as a 401, which the scheduler
+ * classifies as token_expired ("customer needs to reconnect"), a wrong
+ * diagnosis for what is actually a key-rotation or config mistake.
  */
 export function decryptTokenSafe(value: string): string {
   if (value.length === 0) return value;

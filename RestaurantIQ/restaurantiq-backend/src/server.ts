@@ -37,7 +37,7 @@ const sentryEnabled = initSentry();
 const app = express();
 const port = env.PORT;
 
-// --- Security & observability middleware (Sprint N) ------------------------
+// --- Security & observability middleware ------------------------
 // helmet sets standard security headers. This backend serves only JSON to a
 // separate-origin SPA (Vercel) and to Supabase/Anthropic over server-to-server
 // HTTPS, so we relax cross-origin resource policy to 'cross-origin' (the SPA
@@ -103,7 +103,7 @@ app.listen(port, () => {
   );
   // Start the distributed sync scheduler once the HTTP listener is up.
   // The scheduler attempts leader election (Postgres advisory lock via pg.Client)
-  // and only dispatches syncs when this instance holds the lock (Sprint L+).
+  // and only dispatches syncs when this instance holds the lock.
   startScheduler();
 });
 

@@ -3,15 +3,13 @@ import { JWTPayload } from 'jose';
 import { supabase } from '../db';
 
 /**
- * Tenant-resolution middleware (Sprint R, review H1).
+ * Tenant-resolution middleware.
  *
- * Before this existed, the block "look up the restaurants row WHERE user_id =
- * <jwt sub>, 404 if absent" was copy-pasted across ~20 call sites (4× in
- * analytics.ts alone). That block IS the multi-tenant isolation boundary: every
- * duplicate is a place to forget the `user_id` scope or get it subtly wrong, and
- * correctness there is the only thing standing between tenants. Collapsing it
- * into one audited middleware means there is exactly one implementation to get
- * right and one place to review.
+ * "Look up the restaurants row WHERE user_id = <jwt sub>, 404 if absent" is
+ * the multi-tenant isolation boundary. Every route resolves the caller's
+ * restaurant here and nowhere else: a hand-written copy is a place to forget the
+ * `user_id` scope or get it subtly wrong, and one implementation means one place
+ * to get right and to review.
  *
  * Usage: mount AFTER authMiddleware (which sets req.user). On success it sets
  *   - req.restaurantId — the resolved id, the value almost every handler needs

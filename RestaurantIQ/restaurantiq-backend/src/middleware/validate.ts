@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodTypeAny, z } from 'zod';
 
 /**
- * Request-validation middleware (Sprint R, review H2).
+ * Request-validation middleware.
  *
  * `zod` was already a dependency but was used only in config/env.ts — request
  * bodies were either hand-validated (thoroughly in one route, inconsistently or

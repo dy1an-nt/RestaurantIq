@@ -15,7 +15,7 @@
  *
  * Hitting either bound THROWS rather than returning what was collected so far.
  * A partial pull that reports success is the failure mode this codebase already
- * fixed once for searchOrders (review H4): it records a green sync over data
+ * fixed once for searchOrders: it records a green sync over data
  * that is silently incomplete. A thrown error is classified as transient by
  * syncIntegration, so the attempt backs off and retries instead.
  */
@@ -38,8 +38,8 @@ export const MAX_PAGES_PER_ENDPOINT = 50;
  *
  * searchOrders is unfiltered by date, so every sync re-walks the restaurant's
  * entire completed-order history. A busy restaurant passes 50 pages in normal
- * operation and used to sync fine, well inside the wall-clock budget, so the
- * orders cap has to be an order of magnitude higher than the catalog's. The
+ * operation, well inside the wall-clock budget, so the orders cap has to be an
+ * order of magnitude higher than the catalog's. The
  * deadline still bounds the wall clock either way.
  */
 export const MAX_ORDER_PAGES = 500;

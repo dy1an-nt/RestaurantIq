@@ -41,7 +41,7 @@ const ACTION_BY_TYPE: Record<Alert['type'], { label: string; to: string }> = {
 // ─── Component ──────────────────────────────────────────────────────────────────
 
 /**
- * "Needs attention today" strip for the top of the dashboard (Sprint T5).
+ * "Needs attention today" strip for the top of the dashboard.
  * Surfaces the single most urgent unread alert with a one-click way to
  * investigate it, plus a calm "all clear" state when nothing is pending.
  * Peripheral UI: any fetch failure simply renders nothing.

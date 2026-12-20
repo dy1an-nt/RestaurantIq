@@ -315,8 +315,8 @@ const SyncHealth = () => {
 
   // Initial load, then a 30s poll so background (scheduled) syncs surface
   // without a reload. Both go through one loader guarded by a single cancelled
-  // flag: the poll used to skip that guard, so a response for the previously
-  // selected restaurant could land in state after the user switched.
+  // flag, so a response for the previously selected restaurant cannot land in
+  // state after the user switched.
   useEffect(() => {
     if (!restaurant) return;
     let cancelled = false;

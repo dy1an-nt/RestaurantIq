@@ -1,9 +1,9 @@
 /**
- * Persistent AI insights (Sprint U).
+ * Persistent AI insights.
  *
- * Before this, GET /api/insights called Anthropic on every page view and stored
- * nothing — no history, no completed/dismissed workflow, no way to measure
- * whether owners act on recommendations, and a paid Claude call per render.
+ * Insights are generated, stored and read back rather than produced per page
+ * view, so GET /api/insights is a table read, owners can complete or dismiss a
+ * recommendation, and a paid Claude call happens only on regeneration.
  *
  * This service owns the insight lifecycle, mirroring the alerts engine's
  * proven shape (persist + dedup_key idempotency + post-sync regeneration):
@@ -28,6 +28,7 @@ import {
   PRIORITY_RANK,
   SummaryRow,
 } from './anthropicService';
+import { utcDateDaysAgo } from '../lib/dates';
 
 export type InsightStatus = 'active' | 'completed' | 'dismissed' | 'expired';
 
@@ -99,9 +100,7 @@ export const computeDedupKey = (insight: Insight): string => {
 export const fetchInsightInputs = async (
   restaurantId: string,
 ): Promise<{ rows: SummaryRow[]; meta: InsightsMeta }> => {
-  const since = new Date();
-  since.setDate(since.getDate() - 30);
-  const sinceStr = since.toISOString().split('T')[0];
+  const sinceStr = utcDateDaysAgo(30);
 
   const { data: summaries, error } = await supabase
     .from('daily_summaries')
@@ -126,7 +125,7 @@ export const fetchInsightInputs = async (
     generatedAt: new Date().toISOString(),
     periodDays: 30,
     rangeStart: sinceStr,
-    rangeEnd: new Date().toISOString().split('T')[0],
+    rangeEnd: utcDateDaysAgo(0),
     daysWithData: distinctDays,
     itemsAnalyzed: distinctItems,
     ordersAnalyzed,

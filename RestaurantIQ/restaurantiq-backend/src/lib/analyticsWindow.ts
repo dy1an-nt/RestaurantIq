@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toUtcDateString, utcDateDaysAgo } from './dates';
 
 /**
  * Single source of truth for the analytics dashboard's selectable time
@@ -6,11 +7,10 @@ import { z } from 'zod';
  *
  * The `days=N` query param must resolve to the SAME [from, to] range no
  * matter which downstream query consumes it (orders' timestamp filter,
- * daily_summaries' date filter). Before this existed, /api/analytics/dashboard
- * derived `from` twice — once as a date string for daily_summaries, once as a
- * timestamp offset for orders — and the two could disagree, which silently
- * narrowed hourlyDistribution relative to revenueTrend and skewed AOV. Every
- * caller must go through resolveWindow() instead of computing dates inline.
+ * daily_summaries' date filter). Deriving `from` separately for each query
+ * lets the date string and the timestamp offset disagree, which silently
+ * narrows hourlyDistribution relative to revenueTrend and skews AOV. Every
+ * caller goes through resolveWindow() instead of computing dates inline.
  */
 export const ALLOWED_WINDOW_DAYS = [7, 30, 90] as const;
 export type WindowDays = (typeof ALLOWED_WINDOW_DAYS)[number];
@@ -41,8 +41,6 @@ export interface ResolvedWindow {
   fromIso: string;
 }
 
-const toUtcDateString = (d: Date): string => d.toISOString().split('T')[0];
-
 /**
  * Resolve a window size into concrete UTC date boundaries. Pure — no clock
  * reads, no I/O — so it is trivially unit-testable and deterministic under
@@ -53,8 +51,7 @@ const toUtcDateString = (d: Date): string => d.toISOString().split('T')[0];
  */
 export const resolveWindow = (days: WindowDays, now: Date): ResolvedWindow => {
   const to = toUtcDateString(now);
-  const fromDate = new Date(now.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
-  const from = toUtcDateString(fromDate);
+  const from = utcDateDaysAgo(days - 1, now);
   return {
     days,
     from,

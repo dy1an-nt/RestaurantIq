@@ -5,7 +5,7 @@ import { useDevMode } from '../lib/useDevMode';
 import Icon from '../components/Icons';
 
 /**
- * Settings (Sprint S).
+ * Settings.
  *
  * A lightweight account/restaurant hub reached from the sidebar's account card —
  * deliberately NOT a top-level nav item, so it doesn't add to the owner's daily

@@ -1,4 +1,5 @@
 import { supabase } from '../db';
+import { toUtcDateString, utcDateDaysAgo } from '../lib/dates';
 
 export interface ChatContextMeta {
   summaries_count: number;
@@ -22,14 +23,9 @@ export async function buildChatContext(
   restaurantName: string,
 ): Promise<{ context: ChatContext; meta: ChatContextMeta }> {
   const today = new Date();
-  const since = new Date(today);
-  since.setDate(since.getDate() - 28);
-  const sinceStr = since.toISOString().split('T')[0];
-  const todayStr = today.toISOString().split('T')[0];
-
-  const since30 = new Date(today);
-  since30.setDate(since30.getDate() - 30);
-  const since30Str = since30.toISOString().split('T')[0];
+  const sinceStr = utcDateDaysAgo(28, today);
+  const todayStr = toUtcDateString(today);
+  const since30Str = utcDateDaysAgo(30, today);
 
   // Daily revenue (28 days)
   const { data: dailySummaries, error: dsErr } = await supabase

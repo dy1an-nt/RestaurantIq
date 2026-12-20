@@ -5,7 +5,7 @@ import LastSyncedIndicator from '../components/LastSyncedIndicator';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 // Dashboard sections are ordered to answer an owner's three questions in turn
-// (Sprint T5): what needs attention today (priority strip) → how am I doing
+//: what needs attention today (priority strip) → how am I doing
 // (KPIs) → the detail behind it (menu table). The revenue methodology note was
 // removed as a duplicate — the same explanation now lives only in the 30-Day
 // Revenue KPI tooltip, reducing clutter.

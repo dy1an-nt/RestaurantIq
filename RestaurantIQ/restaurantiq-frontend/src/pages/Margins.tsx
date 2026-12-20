@@ -4,7 +4,7 @@ import ChannelMargins from './ChannelMargins';
 import LastSyncedIndicator from '../components/LastSyncedIndicator';
 
 /**
- * Consolidated Margins page (Sprint S, review R14).
+ * Consolidated Margins page.
  *
  * Previously "Margins" (item-level profitability) and "Channel Margins"
  * (in-house vs DoorDash) were two separate nav destinations whose distinction

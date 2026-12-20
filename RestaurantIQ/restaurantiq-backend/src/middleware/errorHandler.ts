@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 
 /**
- * Centralized error handling for the API (Sprint N).
+ * Centralized error handling for the API.
  *
  * Two pieces work together:
  *  - `notFoundHandler` — mounted after all routes, turns an unmatched path into
@@ -11,11 +11,9 @@ import { Request, Response, NextFunction } from 'express';
  *    `express-async-errors` in server.ts) lands here and is rendered in the
  *    project's standard envelope.
  *
- * Response contract (unchanged from the rest of the codebase): errors are
- * returned as `{ data: null, error: "<human readable message>" }`. The Sprint N
- * brief proposed nesting the message under `error.message`, but the entire
- * existing API and the frontend treat `error` as a string; keeping the string
- * shape avoids breaking ~24 frontend call sites for no functional gain.
+ * Response contract: errors are returned as
+ * `{ data: null, error: "<human readable message>" }`. `error` stays a plain
+ * string, not an object, because the frontend's apiJson reads it as one.
  */
 
 /**

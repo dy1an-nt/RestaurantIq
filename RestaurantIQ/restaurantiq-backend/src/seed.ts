@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { utcDateDaysAgo } from './lib/dates';
 dotenv.config();
 
 const supabase = createClient(
@@ -68,9 +69,7 @@ async function seed() {
   const today = new Date();
 
   for (let d = 29; d >= 0; d--) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - d);
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = utcDateDaysAgo(d, today);
     const dayIndex = 29 - d;
 
     for (let i = 0; i < items.length; i++) {

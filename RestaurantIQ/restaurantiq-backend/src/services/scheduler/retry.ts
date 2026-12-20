@@ -1,5 +1,5 @@
 /**
- * Retry backoff policy for failed sync jobs (Sprint L+).
+ * Retry backoff policy for failed sync jobs.
  *
  * These are pure functions with no I/O — they compute what should happen next
  * based on a retry count. The actual durable state (next_retry_at, retry_count)

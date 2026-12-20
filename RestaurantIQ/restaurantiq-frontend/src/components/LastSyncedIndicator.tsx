@@ -2,7 +2,7 @@ import { useLastSynced } from '../lib/useLastSynced';
 import { relativeTime } from '../lib/format';
 
 /**
- * "Last synced X ago" freshness chip for data surfaces (Sprint R, review R8).
+ * "Last synced X ago" freshness chip for data surfaces.
  *
  * Turns the silent-empty / silently-stale failure mode into an understood one:
  * a fresh dataset shows when it last refreshed; a stale one (connected but no

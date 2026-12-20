@@ -15,7 +15,7 @@ export interface SummaryRow {
 export type InsightLink = 'analytics' | 'forecast' | 'margins' | 'menu' | 'alerts';
 
 // Priority drives both ordering and the chip colour. The AI assigns it directly
-// (Sprint T) instead of the frontend guessing it from keywords.
+// instead of the frontend guessing it from keywords.
 export type InsightPriority = 'high' | 'medium' | 'low';
 
 export interface Insight {

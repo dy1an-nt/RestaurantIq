@@ -1,5 +1,5 @@
 /**
- * Repository over the sync_jobs table (Sprint L+).
+ * Repository over the sync_jobs table.
  *
  * sync_jobs is an append-only audit log — one row per sync attempt. This
  * module exposes typed helpers that hide the raw Supabase calls from the
