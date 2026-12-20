@@ -121,7 +121,7 @@ const MenuItemsTable = () => {
 
     (async () => {
       try {
-        const data = await apiJson<MenuItem[]>(`/api/restaurants/${restaurant.id}/menu-items`, {
+        const data = await apiJson<MenuItem[]>('/api/menu-items', {
           signal: controller.signal,
         });
         if (!cancelled) setItems(data);
@@ -257,7 +257,6 @@ const MenuItemsTable = () => {
             price_cents: editingItem.price_cents,
             cost_cents: editingItem.cost_cents,
           }}
-          restaurantId={restaurant.id}
           onClose={() => setEditingItem(null)}
           onSaved={handleSaved}
         />

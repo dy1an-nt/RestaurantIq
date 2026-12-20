@@ -133,7 +133,6 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
         {
           method: 'POST',
           body: JSON.stringify({
-            restaurant_id: restaurant.id,
             [config.idField]: idValue.trim(),
             access_token: accessToken.trim(),
           }),
@@ -159,7 +158,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     try {
       const result = await apiJson<SyncResult>(
         `${config.basePath}/sync`,
-        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+        { method: 'POST' },
         'Sync failed',
       );
       setSyncResult(result);
@@ -178,7 +177,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     try {
       await apiJson(
         `${config.basePath}/disconnect`,
-        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+        { method: 'POST' },
         'Disconnect failed',
       );
       setSyncResult(null);

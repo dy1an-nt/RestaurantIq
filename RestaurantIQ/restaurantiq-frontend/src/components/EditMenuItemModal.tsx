@@ -13,7 +13,6 @@ export interface MenuItemPatch {
 
 interface Props {
   item: MenuItemPatch;
-  restaurantId: string;
   onClose: () => void;
   onSaved: (updated: MenuItemPatch) => void;
 }
@@ -62,7 +61,7 @@ function centsToInputValue(cents: number | null): string {
   return (cents / 100).toFixed(2);
 }
 
-const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
+const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category ?? '');
   const [costInput, setCostInput] = useState(centsToInputValue(item.cost_cents));
@@ -137,7 +136,7 @@ const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
 
     try {
       const saved = await apiJson<MenuItemPatch>(
-        `/api/restaurants/${restaurantId}/menu-items/${item.id}`,
+        `/api/menu-items/${item.id}`,
         {
           method: 'PATCH',
           signal: controller.signal,

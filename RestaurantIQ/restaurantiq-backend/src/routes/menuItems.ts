@@ -7,12 +7,6 @@ import { requireRestaurant, requireRestaurantMatch } from '../middleware/require
 import { ApiError } from '../middleware/errorHandler';
 import { utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
 
-const router = Router();
-
-router.use(authMiddleware);
-router.use(requireRestaurant());
-
-const matchParam = requireRestaurantMatch((req) => req.params.restaurantId);
 
 // Editable fields on a menu item. Every field is optional, but at least one
 // must be present, and each is normalized to exactly what the DB should store
@@ -51,7 +45,7 @@ const updateMenuItemSchema = z
     { message: 'No fields to update' },
   );
 
-router.get('/:restaurantId/menu-items', matchParam, async (req: Request, res: Response) => {
+const listMenuItems = async (req: Request, res: Response) => {
   const restaurantId = req.restaurantId!;
 
   const { data: items, error: itemsErr } = await supabase
@@ -103,13 +97,9 @@ router.get('/:restaurantId/menu-items', matchParam, async (req: Request, res: Re
   });
 
   return res.json({ data, error: null });
-});
+};
 
-router.patch(
-  '/:restaurantId/menu-items/:itemId',
-  matchParam,
-  validateBody(updateMenuItemSchema),
-  async (req: Request, res: Response) => {
+const updateMenuItem = async (req: Request, res: Response) => {
   const restaurantId = req.restaurantId!;
   const { itemId } = req.params;
 
@@ -135,7 +125,34 @@ router.patch(
   }
 
   return res.status(200).json({ data: updated, error: null });
-  },
+};
+
+/**
+ * /api/menu-items: the caller's own menu, scoped by the restaurant that
+ * requireRestaurant resolves from the JWT. The client sends no restaurant id.
+ */
+const router = Router();
+router.use(authMiddleware);
+router.use(requireRestaurant());
+router.get('/', listMenuItems);
+router.patch('/:itemId', validateBody(updateMenuItemSchema), updateMenuItem);
+
+/**
+ * /api/restaurants/:restaurantId/menu-items, kept as an alias while a frontend
+ * build that still calls it may be live (Vercel and Render deploy separately).
+ * The id in the URL must be the caller's own, else 404. Delete this router and
+ * requireRestaurantMatch once the frontend on /api/menu-items has shipped.
+ */
+export const legacyMenuItemsRouter = Router();
+legacyMenuItemsRouter.use(authMiddleware);
+legacyMenuItemsRouter.use(requireRestaurant());
+const matchParam = requireRestaurantMatch((req) => req.params.restaurantId);
+legacyMenuItemsRouter.get('/:restaurantId/menu-items', matchParam, listMenuItems);
+legacyMenuItemsRouter.patch(
+  '/:restaurantId/menu-items/:itemId',
+  matchParam,
+  validateBody(updateMenuItemSchema),
+  updateMenuItem,
 );
 
 export default router;

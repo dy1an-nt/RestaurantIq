@@ -171,7 +171,7 @@ const Marketing = () => {
 
     (async () => {
       try {
-        const items = await apiJson<MenuItem[]>(`/api/restaurants/${restaurant.id}/menu-items`, {
+        const items = await apiJson<MenuItem[]>('/api/menu-items', {
           signal: controller.signal,
         });
         if (!cancelled) {

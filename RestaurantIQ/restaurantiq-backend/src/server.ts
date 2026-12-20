@@ -14,7 +14,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import healthRouter from './routes/health';
 import restaurantRoutes from './routes/restaurant';
-import menuItemsRouter from './routes/menuItems';
+import menuItemsRouter, { legacyMenuItemsRouter } from './routes/menuItems';
 import insightsRouter from './routes/insights';
 import squareIntegrationRouter from './routes/integrations/square';
 import doordashIntegrationRouter from './routes/integrations/doordash';
@@ -58,7 +58,8 @@ app.use(express.json());
 // /api alias. Registered before the API routers so it never hits auth/limits.
 app.use('/health', healthRouter);
 app.use('/api/health', healthRouter);
-app.use('/api/restaurants', menuItemsRouter);
+app.use('/api/menu-items', menuItemsRouter);
+app.use('/api/restaurants', legacyMenuItemsRouter);
 app.use('/api/restaurant', restaurantRoutes);
 app.use('/api/insights', insightsRouter);
 app.use('/api/integrations/square', squareIntegrationRouter);
