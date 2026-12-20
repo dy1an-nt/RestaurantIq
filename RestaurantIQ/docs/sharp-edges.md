@@ -146,6 +146,10 @@ block, add it to this list in the same PR. Paths are under
 
 - **SDK v37 mishandles `undefined` positional args** — produces malformed URLs with `&&&&`.
   Use the object-form call or pass only required args.
+- **OAuth revoke is seller-wide by default.** Square's `/oauth2/revoke` ends every
+  token our app holds for that seller, and two restaurants can share a seller, so
+  one tenant's disconnect would cut off the other. Send
+  `revoke_only_access_token: true`. (`revokeAccessToken` in `services/square/squareClient.ts`.)
 - **Line items reference catalog *variation* IDs**, not item IDs. `menu_items.external_id`
   must store the variation ID or order linkage breaks silently.
 

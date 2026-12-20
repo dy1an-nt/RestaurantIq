@@ -207,7 +207,9 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
 /**
  * Revoke a stored (encrypted) access token. Nothing stored means nothing to
  * revoke. A value no configured key can decrypt cannot be sent to the
- * provider, so it counts as not revoked.
+ * provider, so it counts as not revoked. A revoke that throws also counts as
+ * not revoked: the credentials are already cleared, so the disconnect itself
+ * succeeded and must not answer 500.
  */
 const revokeStoredToken = async (
   revoke: (accessToken: string) => Promise<boolean>,
@@ -220,5 +222,9 @@ const revokeStoredToken = async (
   } catch {
     return false;
   }
-  return revoke(accessToken);
+  try {
+    return await revoke(accessToken);
+  } catch {
+    return false;
+  }
 };

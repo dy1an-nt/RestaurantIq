@@ -60,6 +60,16 @@ jest.mock('../../services/syncScheduler', () => ({
 // resolves its mode (it caches after the first request). The encryption key
 // makes the integrations routes exercise REAL token crypto.
 delete process.env.SUPABASE_URL;
+// No Square app credentials, so a disconnect test that does not stub fetch can
+// never reach the real Square revoke endpoint.
+for (const key of [
+  'SQUARE_APPLICATION_ID',
+  'SQUARE_APPLICATION_SECRET',
+  'SQUARE_CLIENT_ID',
+  'SQUARE_CLIENT_SECRET',
+]) {
+  delete process.env[key];
+}
 process.env.SUPABASE_JWT_SECRET = 'test-secret';
 process.env.TOKEN_ENCRYPTION_KEY = 'a'.repeat(64);
 process.env.ANTHROPIC_API_KEY = 'test-key';
@@ -68,6 +78,7 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../../db';
+import { encryptToken } from '../../lib/tokenCrypto';
 import restaurantRoutes from '../restaurant';
 import menuItemsRouter, { legacyMenuItemsRouter } from '../menuItems';
 import insightsRouter from '../insights';
@@ -644,6 +655,14 @@ describe('integrations: square /disconnect revokes at Square', () => {
   const original = { ...process.env };
   const realFetch = global.fetch;
   const rowOf = (id: string) => fake.__rows('restaurants').find((r: any) => r.id === id);
+  const seedWithTokenA = (token: string | null) => {
+    seedTenants();
+    const rows = fake
+      .__rows('restaurants')
+      .map((r: any) => (r.id === REST_A ? { ...r, square_access_token: token } : r));
+    fake.__reset();
+    fake.__seed('restaurants', rows);
+  };
 
   beforeEach(() => {
     delete process.env.USE_MOCK;
@@ -672,8 +691,35 @@ describe('integrations: square /disconnect revokes at Square', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
     expect(url).toMatch(/\/oauth2\/revoke$/);
-    expect(JSON.parse(init.body).access_token).toBe('a-square-token');
+    expect(JSON.parse(init.body)).toMatchObject({
+      access_token: 'a-square-token',
+      revoke_only_access_token: true,
+    });
     expect(rowOf(REST_B).square_access_token).toBe('b-square-token');
+  });
+
+  it('decrypts an encrypted stored token before revoking it', async () => {
+    seedWithTokenA(encryptToken('a-real-token'));
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ success: true }) }) as any;
+
+    const res = await request(app).post('/api/integrations/square/disconnect').set(asA);
+
+    expect(res.body.data.revoked).toBe(true);
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(JSON.parse(init.body).access_token).toBe('a-real-token');
+  });
+
+  it('reports revoked: true without calling Square when no token is stored', async () => {
+    seedWithTokenA(null);
+    global.fetch = jest.fn() as any;
+
+    const res = await request(app).post('/api/integrations/square/disconnect').set(asA);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.revoked).toBe(true);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('still clears the credentials and reports revoked: false when Square fails', async () => {

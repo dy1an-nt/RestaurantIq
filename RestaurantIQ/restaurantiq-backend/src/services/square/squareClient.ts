@@ -114,14 +114,21 @@ export const refreshAccessToken = async (
 };
 
 /**
- * Revoke the seller's authorization at Square via its OAuth2 revoke endpoint,
+ * Revoke a restaurant's access token at Square via its OAuth2 revoke endpoint,
  * so a disconnected restaurant's token stops working at Square too, not just
- * here. Square revokes every token our app holds for that seller.
+ * here.
+ *
+ * revoke_only_access_token is set because by default Square revokes every
+ * token our app holds for that seller, and two restaurants can be connected to
+ * the same Square seller. One tenant's disconnect must not cut off another.
+ * The refresh token is deleted on our side, so it stays unusable.
  *
  * Returns true only when Square confirms the revoke. Mock mode, missing OAuth
  * app credentials, a network error or a non-OK answer return false; the caller
  * decides what a failed revoke means for the user.
  */
+const REVOKE_TIMEOUT_MS = 10_000;
+
 export const revokeAccessToken = async (accessToken: string): Promise<boolean> => {
   if (isMockMode()) return false;
 
@@ -140,7 +147,14 @@ export const revokeAccessToken = async (accessToken: string): Promise<boolean> =
         'Content-Type': 'application/json',
         'Square-Version': SQUARE_VERSION,
       },
-      body: JSON.stringify({ client_id: clientId, access_token: accessToken }),
+      body: JSON.stringify({
+        client_id: clientId,
+        access_token: accessToken,
+        revoke_only_access_token: true,
+      }),
+      // The disconnect response waits on this call, so a stalled Square must
+      // not hold it open.
+      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
     });
     if (!res.ok) {
       console.error(`[square] token revoke failed: ${res.status}`);

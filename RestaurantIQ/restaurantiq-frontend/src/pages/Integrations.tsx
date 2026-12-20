@@ -187,7 +187,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
         result?.revoked === false
           ? {
               tone: 'err',
-              text: `${config.title} disconnected here, but ${config.title} did not confirm the access was revoked. Remove RestaurantIQ from your ${config.title} account's app settings to finish.`,
+              text: `${config.title} disconnected here, but ${config.title} did not confirm the token was revoked. If you pasted a token from the ${config.title} Developer Dashboard, rotate it there.`,
             }
           : { tone: 'ok', text: `${config.title} disconnected.` },
       );

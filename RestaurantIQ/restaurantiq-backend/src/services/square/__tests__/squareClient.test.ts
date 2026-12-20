@@ -111,7 +111,11 @@ describe('squareClient.revokeAccessToken', () => {
     expect(url).toBe('https://connect.squareupsandbox.com/oauth2/revoke');
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Client sq-app-secret');
-    expect(JSON.parse(init.body)).toEqual({ client_id: 'sq-app-id', access_token: 'seller-access' });
+    expect(JSON.parse(init.body)).toEqual({
+      client_id: 'sq-app-id',
+      access_token: 'seller-access',
+      revoke_only_access_token: true,
+    });
   });
 
   it('returns false without calling Square in mock mode', async () => {
