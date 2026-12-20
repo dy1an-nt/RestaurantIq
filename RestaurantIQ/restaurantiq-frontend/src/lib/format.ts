@@ -32,10 +32,12 @@ export function formatDollars(cents: number): string {
  * below $1,000, one decimal of thousands above it.
  */
 export function formatCompactDollars(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const dollars = Math.round(Math.abs(cents) / 100);
+  const abs = Math.abs(cents);
+  const dollars = Math.round(abs / 100);
+  const sign = cents < 0 && dollars > 0 ? '-' : '';
   if (dollars >= 1000) {
-    return `${sign}$${(Math.round(dollars / 100) / 10).toLocaleString('en-US')}k`;
+    // Round once, from cents, to tenths of a thousand.
+    return `${sign}$${(Math.round(abs / 10000) / 10).toLocaleString('en-US')}k`;
   }
   return `${sign}$${dollars}`;
 }
