@@ -1,8 +1,8 @@
 import { makeIntegrationRouter } from './makeIntegrationRouter';
-import { isMockMode } from '../../services/square/squareClient';
+import { isMockMode, revokeAccessToken } from '../../services/square/squareClient';
 import { SQUARE_TOKENS } from '../../services/square/ingestSquare';
 
-/** /api/integrations/square. Square has no /disconnect yet. */
+/** /api/integrations/square. /disconnect also revokes the token at Square. */
 export default makeIntegrationRouter({
   provider: 'square',
   tokens: SQUARE_TOKENS,
@@ -10,5 +10,6 @@ export default makeIntegrationRouter({
   idColumn: 'square_location_id',
   isMockMode,
   environmentEnv: 'SQUARE_ENVIRONMENT',
-  supportsDisconnect: false,
+  supportsDisconnect: true,
+  revoke: revokeAccessToken,
 });

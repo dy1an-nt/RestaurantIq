@@ -5,7 +5,7 @@ import { authMiddleware } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
 import { requireRestaurant } from '../../middleware/requireRestaurant';
 import { ApiError } from '../../middleware/errorHandler';
-import { encryptToken } from '../../lib/tokenCrypto';
+import { decryptTokenSafe, encryptToken } from '../../lib/tokenCrypto';
 import { syncIntegration } from '../../services/syncScheduler';
 import { TokenProvider } from '../../services/ingestion/ensureFreshToken';
 
@@ -30,6 +30,12 @@ export interface IntegrationRouteConfig {
   environmentEnv: string;
   /** Mount POST /disconnect. */
   supportsDisconnect: boolean;
+  /**
+   * Revoke the stored access token at the provider on /disconnect. Resolves
+   * true only when the provider confirms it. Omit for a provider with no
+   * revoke call.
+   */
+  revoke?: (accessToken: string) => Promise<boolean>;
 }
 
 /**
@@ -107,29 +113,47 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
   );
 
   if (config.supportsDisconnect) {
+    const { revoke } = config;
+
     /**
-     * POST /disconnect: clear the stored credentials. Orders and summaries
-     * already ingested stay in place.
+     * POST /disconnect: clear the stored credentials, then revoke the token at
+     * the provider when it supports that. Orders and summaries already ingested
+     * stay in place.
+     *
+     * The local clear always happens and comes first: a user who asks to
+     * disconnect is never left connected because the provider was down. When a
+     * revoke is configured the response carries `revoked`, false if the
+     * provider did not confirm it, so the UI can tell the user to remove the
+     * app from the provider's dashboard.
      */
-    router.post('/disconnect', requireRestaurant(), async (req: Request, res: Response) => {
-      const { data, error } = await supabase
-        .from('restaurants')
-        .update({
-          [idColumn]: null,
-          [columns.accessToken]: null,
-          [columns.refreshToken]: null,
-          [columns.expiresAt]: null,
-          [columns.connected]: false,
-        })
-        .eq('id', req.restaurantId!)
-        .select(returning)
-        .maybeSingle();
+    router.post(
+      '/disconnect',
+      requireRestaurant(revoke ? `id, ${columns.accessToken}` : 'id'),
+      async (req: Request, res: Response) => {
+        const stored = req.restaurant?.[columns.accessToken];
 
-      if (error) throw new ApiError(500, `Failed to disconnect ${label}`, { cause: error });
-      if (!data) throw new ApiError(404, 'Restaurant not found');
+        const { data, error } = await supabase
+          .from('restaurants')
+          .update({
+            [idColumn]: null,
+            [columns.accessToken]: null,
+            [columns.refreshToken]: null,
+            [columns.expiresAt]: null,
+            [columns.connected]: false,
+          })
+          .eq('id', req.restaurantId!)
+          .select(returning)
+          .maybeSingle();
 
-      return res.json({ data, error: null });
-    });
+        if (error) throw new ApiError(500, `Failed to disconnect ${label}`, { cause: error });
+        if (!data) throw new ApiError(404, 'Restaurant not found');
+
+        if (!revoke) return res.json({ data, error: null });
+
+        const revoked = await revokeStoredToken(revoke, stored);
+        return res.json({ data: { ...(data as object), revoked }, error: null });
+      },
+    );
   }
 
   /**
@@ -179,3 +203,22 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
 
   return router;
 }
+
+/**
+ * Revoke a stored (encrypted) access token. Nothing stored means nothing to
+ * revoke. A value no configured key can decrypt cannot be sent to the
+ * provider, so it counts as not revoked.
+ */
+const revokeStoredToken = async (
+  revoke: (accessToken: string) => Promise<boolean>,
+  stored: unknown,
+): Promise<boolean> => {
+  if (typeof stored !== 'string' || stored.length === 0) return true;
+  let accessToken: string;
+  try {
+    accessToken = decryptTokenSafe(stored);
+  } catch {
+    return false;
+  }
+  return revoke(accessToken);
+};

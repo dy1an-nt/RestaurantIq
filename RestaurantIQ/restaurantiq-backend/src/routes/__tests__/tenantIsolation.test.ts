@@ -556,7 +556,7 @@ const PROVIDERS = [
     idColumn: 'square_location_id',
     tokenColumn: 'square_access_token',
     connected: 'pos_connected',
-    disconnect: false,
+    disconnect: true,
   },
   {
     name: 'doordash',
@@ -638,6 +638,55 @@ describe.each(PROVIDERS)('integrations: $name', (p) => {
       expect(rowOf(REST_A)[p.connected]).toBe(true);
     });
   }
+});
+
+describe('integrations: square /disconnect revokes at Square', () => {
+  const original = { ...process.env };
+  const realFetch = global.fetch;
+  const rowOf = (id: string) => fake.__rows('restaurants').find((r: any) => r.id === id);
+
+  beforeEach(() => {
+    delete process.env.USE_MOCK;
+    process.env.SQUARE_APPLICATION_ID = 'sq-app-id';
+    process.env.SQUARE_APPLICATION_SECRET = 'sq-app-secret';
+  });
+
+  afterEach(() => {
+    process.env = { ...original };
+    global.fetch = realFetch;
+  });
+
+  it("revokes the caller's own token and reports revoked: true", async () => {
+    seedTenants();
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ success: true }) }) as any;
+
+    const res = await request(app)
+      .post('/api/integrations/square/disconnect')
+      .set(asA)
+      .send({ restaurant_id: REST_B });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ id: REST_A, revoked: true });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toMatch(/\/oauth2\/revoke$/);
+    expect(JSON.parse(init.body).access_token).toBe('a-square-token');
+    expect(rowOf(REST_B).square_access_token).toBe('b-square-token');
+  });
+
+  it('still clears the credentials and reports revoked: false when Square fails', async () => {
+    seedTenants();
+    global.fetch = jest.fn().mockRejectedValue(new Error('ECONNRESET')) as any;
+
+    const res = await request(app).post('/api/integrations/square/disconnect').set(asA);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: expect.objectContaining({ revoked: false }), error: null });
+    expect(rowOf(REST_A).square_access_token).toBeNull();
+    expect(rowOf(REST_A).pos_connected).toBe(false);
+  });
 });
 
 // ── 4. Envelope spot-checks on tenant-scoped reads ───────────────────────────

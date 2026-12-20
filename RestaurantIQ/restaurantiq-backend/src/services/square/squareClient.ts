@@ -112,3 +112,44 @@ export const refreshAccessToken = async (
     return null;
   }
 };
+
+/**
+ * Revoke the seller's authorization at Square via its OAuth2 revoke endpoint,
+ * so a disconnected restaurant's token stops working at Square too, not just
+ * here. Square revokes every token our app holds for that seller.
+ *
+ * Returns true only when Square confirms the revoke. Mock mode, missing OAuth
+ * app credentials, a network error or a non-OK answer return false; the caller
+ * decides what a failed revoke means for the user.
+ */
+export const revokeAccessToken = async (accessToken: string): Promise<boolean> => {
+  if (isMockMode()) return false;
+
+  const clientId = process.env.SQUARE_APPLICATION_ID ?? process.env.SQUARE_CLIENT_ID;
+  const clientSecret = process.env.SQUARE_APPLICATION_SECRET ?? process.env.SQUARE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    console.error('[square] token revoke skipped, SQUARE_APPLICATION_ID/SECRET not configured');
+    return false;
+  }
+
+  try {
+    const res = await fetch(`${getOAuthBaseUrl()}/oauth2/revoke`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Client ${clientSecret}`,
+        'Content-Type': 'application/json',
+        'Square-Version': SQUARE_VERSION,
+      },
+      body: JSON.stringify({ client_id: clientId, access_token: accessToken }),
+    });
+    if (!res.ok) {
+      console.error(`[square] token revoke failed: ${res.status}`);
+      return false;
+    }
+    const json = (await res.json()) as { success?: boolean };
+    return json.success === true;
+  } catch (err) {
+    console.error('[square] token revoke error:', (err as Error).message);
+    return false;
+  }
+};
