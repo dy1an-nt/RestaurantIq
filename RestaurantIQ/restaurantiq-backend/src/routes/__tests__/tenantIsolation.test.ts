@@ -69,7 +69,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../../db';
 import restaurantRoutes from '../restaurant';
-import menuItemsRouter, { legacyMenuItemsRouter } from '../menuItems';
+import menuItemsRouter from '../menuItems';
 import insightsRouter from '../insights';
 import squareIntegrationRouter from '../integrations/square';
 import doordashIntegrationRouter from '../integrations/doordash';
@@ -85,7 +85,6 @@ const fake = supabase as any;
 // Mirror server.ts exactly (minus the unauthenticated /health mounts).
 const MOUNTS: Array<[string, express.Router]> = [
   ['/api/menu-items', menuItemsRouter],
-  ['/api/restaurants', legacyMenuItemsRouter],
   ['/api/restaurant', restaurantRoutes],
   ['/api/insights', insightsRouter],
   ['/api/integrations/square', squareIntegrationRouter],
@@ -139,7 +138,6 @@ const send = (method: string, url: string) =>
 // Routers where requireRestaurant resolves the tenant before any handler runs.
 const TENANT_RESOLVED_MOUNTS = new Set([
   '/api/menu-items',
-  '/api/restaurants', // legacy menu-items alias
   '/api/integrations/square', // all but /status
   '/api/integrations/doordash', // all but /status
   '/api/insights',
@@ -297,28 +295,6 @@ describe('restaurant routes — /api/restaurant', () => {
   });
 });
 
-// A foreign restaurant id and an id that exists nowhere must get the same
-// response, so the status and body never reveal which ids belong to a tenant.
-describe('client-sent restaurant ids — no existence oracle', () => {
-  it.each([
-    ['GET', (id: string) => `/api/restaurants/${id}/menu-items`, undefined],
-    ['PATCH', (id: string) => `/api/restaurants/${id}/menu-items/item-b`, () => ({ name: 'x' })],
-  ] as const)('%s %p answers a foreign id exactly like a missing one', async (method, url, body) => {
-    seedTenants();
-    const call = (id: string) => {
-      const req = send(method, url(id)).set(asA);
-      return body ? req.send(body(id)) : req;
-    };
-    const foreign = await call(REST_B);
-    const missing = await call('rest-does-not-exist');
-    expect(foreign.status).toBe(404);
-    expect({ status: foreign.status, body: foreign.body }).toEqual({
-      status: missing.status,
-      body: missing.body,
-    });
-  });
-});
-
 describe('menu items: /api/menu-items', () => {
   it('GET returns only the caller’s items', async () => {
     seedTenants();
@@ -349,53 +325,6 @@ describe('menu items: /api/menu-items', () => {
       .send({ cost_cents: 350 });
     expect(res.status).toBe(200);
     expect(res.body.data.cost_cents).toBe(350);
-  });
-});
-
-describe('menu items: legacy alias /api/restaurants/:restaurantId/menu-items', () => {
-  it("GET 404s for another tenant's restaurantId", async () => {
-    seedTenants();
-    seedMenuItems();
-    const res = await request(app)
-      .get(`/api/restaurants/${REST_B}/menu-items`)
-      .set(asA);
-    expect(res.status).toBe(404);
-    expect(res.body.data).toBeNull();
-  });
-
-  it("PATCH 404s and does not mutate another tenant's item", async () => {
-    seedTenants();
-    seedMenuItems();
-    const res = await request(app)
-      .patch(`/api/restaurants/${REST_B}/menu-items/item-b`)
-      .set(asA)
-      .send({ cost_cents: 1 });
-    expect(res.status).toBe(404);
-    const b = fake.__rows('menu_items').find((r: any) => r.id === 'item-b');
-    expect(b.cost_cents).toBe(250);
-  });
-
-  it("PATCH on the caller's own restaurant 404s for a foreign itemId (no cross-item write)", async () => {
-    seedTenants();
-    seedMenuItems();
-    const res = await request(app)
-      .patch(`/api/restaurants/${REST_A}/menu-items/item-b`)
-      .set(asA)
-      .send({ cost_cents: 1 });
-    expect(res.status).toBe(404);
-    const b = fake.__rows('menu_items').find((r: any) => r.id === 'item-b');
-    expect(b.cost_cents).toBe(250);
-  });
-
-  it('GET returns only the owner’s items', async () => {
-    seedTenants();
-    seedMenuItems();
-    const res = await request(app)
-      .get(`/api/restaurants/${REST_A}/menu-items`)
-      .set(asA);
-    expect(res.status).toBe(200);
-    expect(res.body.data).toHaveLength(1);
-    expect(res.body.data[0].id).toBe('item-a');
   });
 });
 
