@@ -6,15 +6,15 @@
 import { randomBytes, createCipheriv } from 'crypto';
 
 // Capture every restaurants update so tests can assert what gets persisted.
-const mockUpdateCalls: Array<{ payload: any; id: string }> = [];
+const mockUpdateCalls: Array<{ payload: any; id: string; col: string }> = [];
 const mockState = { error: null as any };
 
 jest.mock('../../../db', () => ({
   supabase: {
     from: (_table: string) => ({
       update: (payload: any) => ({
-        eq: (_col: string, id: string) => {
-          mockUpdateCalls.push({ payload, id });
+        eq: (col: string, id: string) => {
+          mockUpdateCalls.push({ payload, id, col });
           return Promise.resolve({ error: mockState.error });
         },
       }),
@@ -107,7 +107,8 @@ describe.each([
     expect(refreshMock).toHaveBeenCalledWith('stored-refresh');
 
     expect(mockUpdateCalls).toHaveLength(1);
-    const { payload, id } = mockUpdateCalls[0];
+    const { payload, id, col: filter } = mockUpdateCalls[0];
+    expect(filter).toBe('id');
     expect(id).toBe('rest-1');
     expect(payload[col.connected]).toBe(true);
     expect(payload[col.expiresAt]).toBe(newExpiry);
@@ -133,7 +134,9 @@ describe.each([
     await expect(ensureFreshToken(expired(), provider)).rejects.toThrow(
       `${label} integration disconnected. Reconnect required.`,
     );
-    expect(mockUpdateCalls).toEqual([{ id: 'rest-1', payload: { [col.connected]: false } }]);
+    expect(mockUpdateCalls).toEqual([
+      { id: 'rest-1', col: 'id', payload: { [col.connected]: false } },
+    ]);
   });
 
   it('disconnects when expired and no refresh token is stored', async () => {
