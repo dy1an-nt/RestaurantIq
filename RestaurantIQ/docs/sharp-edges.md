@@ -5,6 +5,24 @@ The single source of truth for pitfalls this codebase has already hit. Every age
 pattern-level bug is found, add it **here** (and the full war story to [`bugs.md`](bugs.md))
 rather than to an agent definition. Agent files must point here, not copy from here.
 
+## Shared helpers
+
+Each job below has one implementation. Call it, even when an older file nearby
+carries its own copy. When you add a helper that replaces a repeated
+block, add it to this list in the same PR. Paths are under
+`restaurantiq-backend/src/` or `restaurantiq-frontend/src/`.
+
+| Job | Helper | Where |
+| --- | --- | --- |
+| Resolve the caller's restaurant (the tenant boundary) | `requireRestaurant(columns?)`, sets `req.restaurantId` and `req.restaurant` | backend `middleware/requireRestaurant.ts` |
+| Return an error from a route | `throw`, or `throw new ApiError(status, message)`. `express-async-errors` forwards it to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
+| Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
+| Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
+| Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
+| Query the database | the `supabase` client | backend `db.ts` |
+| Call the backend from the UI | `apiFetch(path, init)` | frontend `lib/api.ts` |
+| Show money or a relative time | `formatCents`, `formatDollars`, `relativeTime` | frontend `lib/format.ts` |
+
 ## Environment & config
 
 - **Env vars are read lazily.** `dotenv.config()` runs in `server.ts` *after* imports, so
