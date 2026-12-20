@@ -30,8 +30,8 @@ export function apiUrl(path: string): string {
  *   session exists, so protected routes authenticate automatically.
  * - Defaults `Content-Type` to `application/json` (overridable via `init`).
  *
- * Returns the raw `Response`; callers parse the `{ data, error }` body and
- * handle status codes as before.
+ * Returns the raw `Response`. Most callers want `apiJson` instead, which also
+ * unwraps the `{ data, error }` envelope.
  */
 export async function apiFetch(
   path: string,
@@ -50,4 +50,28 @@ export async function apiFetch(
   }
 
   return fetch(apiUrl(path), { ...init, headers });
+}
+
+/**
+ * `apiFetch` plus the `{ data, error }` envelope: resolves to `data`, or throws
+ * an Error carrying the server's `error` message. A response with no JSON body
+ * (a proxy error page, say) throws `<failure> (<status>)`.
+ *
+ * Callers whose UI must stay quiet on failure (badges, banners) catch the
+ * throw themselves.
+ */
+export async function apiJson<T>(
+  path: string,
+  init: RequestInit = {},
+  failure = 'Request failed',
+): Promise<T> {
+  const res = await apiFetch(path, init);
+  const body = (await res.json().catch(() => null)) as {
+    data: T;
+    error: string | null;
+  } | null;
+  if (!res.ok || !body || body.error) {
+    throw new Error(body?.error || `${failure} (${res.status})`);
+  }
+  return body.data;
 }

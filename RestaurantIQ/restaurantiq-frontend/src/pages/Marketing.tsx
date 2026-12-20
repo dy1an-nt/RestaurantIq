@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 interface MenuItem {
@@ -171,15 +171,13 @@ const Marketing = () => {
 
     (async () => {
       try {
-        const res = await apiFetch(`/api/restaurants/${restaurant.id}/menu-items`, {
+        const items = await apiJson<MenuItem[]>(`/api/restaurants/${restaurant.id}/menu-items`, {
           signal: controller.signal,
         });
-        const body = await res.json() as { data: MenuItem[]; error: string | null };
-        if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
         if (!cancelled) {
-          setMenuItems(body.data);
-          if (body.data.length > 0) {
-            setSelectedItemId(body.data[0].id);
+          setMenuItems(items);
+          if (items.length > 0) {
+            setSelectedItemId(items[0].id);
           }
         }
       } catch (err: unknown) {
@@ -203,13 +201,11 @@ const Marketing = () => {
     setResult(null);
 
     try {
-      const res = await apiFetch('/api/marketing/generate', {
+      const generated = await apiJson<MarketingResult>('/api/marketing/generate', {
         method: 'POST',
         body: JSON.stringify({ menuItemId: selectedItemId, tone, platform }),
       });
-      const body = await res.json() as { data: MarketingResult; error: string | null };
-      if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
-      setResult(body.data);
+      setResult(generated);
     } catch (err: unknown) {
       setGenError(err instanceof Error ? err.message : 'Generation failed');
     } finally {

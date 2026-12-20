@@ -26,7 +26,7 @@ export default function Chat() {
   const loadConversations = useCallback(async () => {
     if (!session) return;
     try {
-      const convs = await listConversations(session);
+      const convs = await listConversations();
       setConversations(convs);
     } catch {
       // silent
@@ -38,7 +38,7 @@ export default function Chat() {
   useEffect(() => {
     let cancelled = false;
     if (session) {
-      listConversations(session)
+      listConversations()
         .then((c) => { if (!cancelled) { setConversations(c); setLoadingConvs(false); } })
         .catch(() => { if (!cancelled) setLoadingConvs(false); });
     }
@@ -51,7 +51,7 @@ export default function Chat() {
     setLoadingMsgs(true);
     setError(null);
     try {
-      const { messages: msgs } = await getMessages(session, id);
+      const { messages: msgs } = await getMessages(id);
       setMessages(msgs);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load messages');
@@ -63,7 +63,7 @@ export default function Chat() {
   async function handleNewChat() {
     if (!session) return;
     try {
-      const conv = await createConversation(session);
+      const conv = await createConversation();
       await loadConversations();
       await selectConversation(conv.id);
     } catch {
@@ -76,7 +76,7 @@ export default function Chat() {
     setSending(true);
     setError(null);
     try {
-      const { message, usage } = await sendMessage(session, activeId, content);
+      const { message, usage } = await sendMessage(activeId, content);
       setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content, context_meta: {}, created_at: new Date().toISOString() }, message]);
       if (usage.messages_today >= usage.daily_cap) setCapHit(true);
       await loadConversations();
@@ -90,7 +90,7 @@ export default function Chat() {
   async function handleDelete(id: string) {
     if (!session || !confirm('Delete this conversation?')) return;
     try {
-      await deleteConversation(session, id);
+      await deleteConversation(id);
       if (activeId === id) { setActiveId(null); setMessages([]); }
       await loadConversations();
     } catch {
@@ -101,7 +101,7 @@ export default function Chat() {
   async function saveTitle(id: string) {
     if (!session || !titleInput.trim()) { setEditingTitle(null); return; }
     try {
-      await renameConversation(session, id, titleInput.trim());
+      await renameConversation(id, titleInput.trim());
       await loadConversations();
     } catch {
       // ignore

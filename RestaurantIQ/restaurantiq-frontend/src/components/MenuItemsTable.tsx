@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useRestaurant } from './restaurant/RestaurantContext';
 import EditMenuItemModal, { MenuItemPatch } from './EditMenuItemModal';
 import Icon, { IconName } from './Icons';
@@ -16,8 +16,6 @@ interface MenuItem {
   orders_30d: number;
   trend: 'up' | 'down' | 'flat';
 }
-
-const fmt = formatCents;
 
 const TrendBadge = ({ trend }: { trend: MenuItem['trend'] }) => {
   const map: Record<MenuItem['trend'], { label: string; icon: IconName; cls: string }> = {
@@ -64,11 +62,11 @@ const Row = ({ item, accent, savedItemId, onEdit }: RowProps) => (
       )}
     </td>
     <td className="px-[18px] py-[14px] text-[13px] text-ink-3">{item.category ?? '—'}</td>
-    <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">{fmt(item.price_cents)}</td>
+    <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">{formatCents(item.price_cents)}</td>
     <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">
-      {item.cost_cents === null ? <MissingCostChip /> : fmt(item.cost_cents)}
+      {item.cost_cents === null ? <MissingCostChip /> : formatCents(item.cost_cents)}
     </td>
-    <td className="px-[18px] py-[14px] text-sm text-right font-bold text-ink tnum">{fmt(item.revenue_30d_cents)}</td>
+    <td className="px-[18px] py-[14px] text-sm text-right font-bold text-ink tnum">{formatCents(item.revenue_30d_cents)}</td>
     <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">{item.orders_30d.toLocaleString()}</td>
     <td className="px-[18px] py-[14px]"><TrendBadge trend={item.trend} /></td>
     <td className="px-[18px] py-[14px] text-right">
@@ -123,12 +121,10 @@ const MenuItemsTable = () => {
 
     (async () => {
       try {
-        const res = await apiFetch(`/api/restaurants/${restaurant.id}/menu-items`, {
+        const data = await apiJson<MenuItem[]>(`/api/restaurants/${restaurant.id}/menu-items`, {
           signal: controller.signal,
         });
-        const body = await res.json();
-        if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
-        if (!cancelled) setItems(body.data as MenuItem[]);
+        if (!cancelled) setItems(data);
       } catch (err: unknown) {
         if (cancelled || (err instanceof Error && err.name === 'AbortError')) return;
         setError(err instanceof Error ? err.message : 'Failed to load menu items');

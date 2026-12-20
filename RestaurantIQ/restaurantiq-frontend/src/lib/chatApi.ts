@@ -1,5 +1,4 @@
-import { Session } from '@supabase/supabase-js';
-import { apiFetch } from './api';
+import { apiJson } from './api';
 
 export interface Conversation {
   id: string;
@@ -28,66 +27,52 @@ export interface ChatUsage {
   resets_at: string;
 }
 
-async function parseBody<T>(res: Response): Promise<T> {
-  const body = await res.json();
-  if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
-  return body.data as T;
-}
-
-export async function listConversations(_session: Session): Promise<Conversation[]> {
-  const res = await apiFetch('/api/chat/conversations');
-  const data = await parseBody<{ conversations: Conversation[] }>(res);
+export async function listConversations(): Promise<Conversation[]> {
+  const data = await apiJson<{ conversations: Conversation[] }>('/api/chat/conversations');
   return data.conversations;
 }
 
-export async function createConversation(_session: Session, title?: string): Promise<Conversation> {
-  const res = await apiFetch('/api/chat/conversations', {
+export async function createConversation(title?: string): Promise<Conversation> {
+  const data = await apiJson<{ conversation: Conversation }>('/api/chat/conversations', {
     method: 'POST',
     body: JSON.stringify({ title }),
   });
-  const data = await parseBody<{ conversation: Conversation }>(res);
   return data.conversation;
 }
 
-export async function getMessages(
-  _session: Session,
+export function getMessages(
   conversationId: string,
 ): Promise<{ conversation: Conversation; messages: ChatMessage[] }> {
-  const res = await apiFetch(`/api/chat/conversations/${conversationId}/messages`);
-  return parseBody<{ conversation: Conversation; messages: ChatMessage[] }>(res);
+  return apiJson(`/api/chat/conversations/${conversationId}/messages`);
 }
 
-export async function sendMessage(
-  _session: Session,
+export function sendMessage(
   conversationId: string,
   content: string,
 ): Promise<{ message: ChatMessage; usage: ChatUsage }> {
-  const res = await apiFetch(`/api/chat/conversations/${conversationId}/messages`, {
+  return apiJson(`/api/chat/conversations/${conversationId}/messages`, {
     method: 'POST',
     body: JSON.stringify({ content }),
   });
-  return parseBody<{ message: ChatMessage; usage: ChatUsage }>(res);
 }
 
 export async function renameConversation(
-  _session: Session,
   conversationId: string,
   title: string,
 ): Promise<Conversation> {
-  const res = await apiFetch(`/api/chat/conversations/${conversationId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ title }),
-  });
-  const data = await parseBody<{ conversation: Conversation }>(res);
+  const data = await apiJson<{ conversation: Conversation }>(
+    `/api/chat/conversations/${conversationId}`,
+    { method: 'PATCH', body: JSON.stringify({ title }) },
+  );
   return data.conversation;
 }
 
-export async function deleteConversation(_session: Session, conversationId: string): Promise<void> {
-  const res = await apiFetch(`/api/chat/conversations/${conversationId}`, { method: 'DELETE' });
-  await parseBody<{ deleted: boolean }>(res);
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await apiJson<{ deleted: boolean }>(`/api/chat/conversations/${conversationId}`, {
+    method: 'DELETE',
+  });
 }
 
-export async function getChatUsage(_session: Session): Promise<ChatUsage> {
-  const res = await apiFetch('/api/chat/usage');
-  return parseBody<ChatUsage>(res);
+export function getChatUsage(): Promise<ChatUsage> {
+  return apiJson('/api/chat/usage');
 }

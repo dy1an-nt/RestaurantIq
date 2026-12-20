@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { apiFetch } from '../../lib/api';
+import { apiJson } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
 export interface Restaurant {
@@ -56,15 +56,9 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     setLoading(true);
     try {
-      const res = await apiFetch('/api/restaurant/me');
-      if (res.status === 404) {
-        setRestaurant(null);
-      } else if (res.ok) {
-        const body = await res.json();
-        setRestaurant(body.data as Restaurant);
-      } else {
-        setRestaurant(null);
-      }
+      // 404 means the user has not created a restaurant yet; any failure
+      // leaves the app in that same no-restaurant state.
+      setRestaurant(await apiJson<Restaurant>('/api/restaurant/me'));
     } catch {
       setRestaurant(null);
     } finally {
@@ -85,16 +79,8 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
       setLoading(true);
       try {
-        const res = await apiFetch('/api/restaurant/me');
-        if (cancelled) return;
-        if (res.status === 404) {
-          setRestaurant(null);
-        } else if (res.ok) {
-          const body = await res.json();
-          if (!cancelled) setRestaurant(body.data as Restaurant);
-        } else {
-          setRestaurant(null);
-        }
+        const me = await apiJson<Restaurant>('/api/restaurant/me');
+        if (!cancelled) setRestaurant(me);
       } catch {
         if (!cancelled) setRestaurant(null);
       } finally {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useAuth } from '../components/auth/AuthContext';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
@@ -132,30 +132,18 @@ const AlertsPage = () => {
 
     (async () => {
       try {
-        const res = await apiFetch('/api/alerts', {
+        const alerts = await apiJson<Alert[] | null>('/api/alerts', {
           signal: controller.signal,
         });
 
         if (cancelled) return;
 
-        const body: { data: Alert[] | null; error: string | null } = await res.json();
-
-        if (cancelled) return;
-
-        if (!res.ok || body.error) {
-          setPageState({
-            status: 'error',
-            message: body.error ?? `Request failed (${res.status})`,
-          });
-          return;
-        }
-
-        if (!body.data || body.data.length === 0) {
+        if (!alerts || alerts.length === 0) {
           setPageState({ status: 'empty' });
           return;
         }
 
-        setPageState({ status: 'data', alerts: body.data });
+        setPageState({ status: 'data', alerts });
       } catch (err: unknown) {
         if (cancelled) return;
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -188,14 +176,7 @@ const AlertsPage = () => {
     });
 
     try {
-      const res = await apiFetch(`/api/alerts/${id}/read`, {
-        method: 'POST',
-      });
-      const body: { data: { id: string } | null; error: string | null } = await res.json();
-      if (!res.ok || body.error) {
-        setPageState(priorState);
-        setErrorMsg('Failed to mark alert as read. Please try again.');
-      }
+      await apiJson(`/api/alerts/${id}/read`, { method: 'POST' });
     } catch {
       setPageState(priorState);
       setErrorMsg('Failed to mark alert as read. Please try again.');
@@ -220,14 +201,7 @@ const AlertsPage = () => {
     });
 
     try {
-      const res = await apiFetch('/api/alerts/read-all', {
-        method: 'POST',
-      });
-      const body: { data: { updated: number } | null; error: string | null } = await res.json();
-      if (!res.ok || body.error) {
-        setPageState(priorState);
-        setErrorMsg('Failed to mark all alerts as read. Please try again.');
-      }
+      await apiJson('/api/alerts/read-all', { method: 'POST' });
     } catch {
       setPageState(priorState);
       setErrorMsg('Failed to mark all alerts as read. Please try again.');

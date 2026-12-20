@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -64,19 +64,13 @@ const AlertsBanner = () => {
 
     (async () => {
       try {
-        const res = await apiFetch('/api/alerts', {
+        const alerts = await apiJson<Alert[] | null>('/api/alerts', {
           signal: controller.signal,
         });
 
-        if (cancelled) return;
+        if (cancelled || !alerts) return;
 
-        const body: { data: Alert[] | null; error: string | null } = await res.json();
-
-        if (cancelled) return;
-
-        if (!res.ok || body.error || !body.data) return;
-
-        const count = body.data.filter((a) => !a.is_read).length;
+        const count = alerts.filter((a) => !a.is_read).length;
         setUnreadCount(count);
 
         // Browser push notification — only for authenticated users
@@ -108,19 +102,9 @@ const AlertsBanner = () => {
     setUnreadCount(0);
 
     try {
-      const res = await apiFetch('/api/alerts/read-all', {
-        method: 'POST',
-      });
-      const body: { data: unknown; error: string | null } = await res.json();
-
-      if (!res.ok || body.error) {
-        // Rollback on failure
-        setDismissed(priorDismissed);
-        setUnreadCount(priorCount);
-        setDismissError('Failed to dismiss alerts. Please try again.');
-      }
+      await apiJson('/api/alerts/read-all', { method: 'POST' });
     } catch {
-      // Network error — rollback
+      // Server or network failure: roll back the optimistic update.
       setDismissed(priorDismissed);
       setUnreadCount(priorCount);
       setDismissError('Failed to dismiss alerts. Please try again.');

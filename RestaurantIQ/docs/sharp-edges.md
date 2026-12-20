@@ -22,7 +22,8 @@ block, add it to this list in the same PR. Paths are under
 | Get a usable provider access token before a sync | `ensureFreshToken(restaurant, provider)` with the provider's `TokenProvider` (`SQUARE_TOKENS`, `DOORDASH_TOKENS`). A new integration adds its own `TokenProvider` rather than its own refresh function | backend `services/ingestion/ensureFreshToken.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
-| Call the backend from the UI | `apiFetch(path, init)` | frontend `lib/api.ts` |
+| Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
+| Show money | `formatCents` (exact), `formatDollars` (headline), `formatCompactDollars` (chart axes, "$1.2k"). Never divide cents by 100 in a component, except to fill an input box | frontend `lib/format.ts` |
 | Show money or a relative time | `formatCents`, `formatDollars`, `relativeTime` | frontend `lib/format.ts` |
 
 ## Environment & config

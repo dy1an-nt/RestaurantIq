@@ -9,7 +9,7 @@ export default function DailyCapBanner() {
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
-    getChatUsage(session).then((u) => { if (!cancelled) setUsage(u); }).catch(() => {});
+    getChatUsage().then((u) => { if (!cancelled) setUsage(u); }).catch(() => {});
     return () => { cancelled = true; };
   }, [session]);
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 const STEPS = ['Create Restaurant', 'Connect Square', 'Import Data'] as const;
@@ -87,12 +87,10 @@ const Onboarding = () => {
     setStep1Loading(true);
     setStep1Error('');
     try {
-      const res = await apiFetch('/api/restaurant', {
+      await apiJson('/api/restaurant', {
         method: 'POST',
         body: JSON.stringify({ name: restaurantName, location }),
       });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
       await refresh();
       setStep(1);
     } catch (err: any) {
@@ -108,7 +106,7 @@ const Onboarding = () => {
     setStep2Loading(true);
     setStep2Error('');
     try {
-      const res = await apiFetch('/api/integrations/square/connect', {
+      await apiJson('/api/integrations/square/connect', {
         method: 'POST',
         body: JSON.stringify({
           restaurant_id: restaurant.id,
@@ -116,8 +114,6 @@ const Onboarding = () => {
           access_token: accessToken.trim(),
         }),
       });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
       setAccessToken('');
       await refresh();
       setStep(2);
@@ -134,13 +130,11 @@ const Onboarding = () => {
     setSyncError('');
     setSyncSuccess(null);
     try {
-      const res = await apiFetch('/api/integrations/square/sync', {
-        method: 'POST',
-        body: JSON.stringify({ restaurant_id: restaurant.id }),
-      });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
-      setSyncSuccess({ catalogCount: body.data.catalogCount, orderCount: body.data.orderCount });
+      const synced = await apiJson<{ catalogCount: number; orderCount: number }>(
+        '/api/integrations/square/sync',
+        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+      );
+      setSyncSuccess({ catalogCount: synced.catalogCount, orderCount: synced.orderCount });
     } catch (err: any) {
       setSyncError(err.message);
     } finally {
