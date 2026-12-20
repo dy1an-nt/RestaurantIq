@@ -15,15 +15,11 @@ router.get('/forecast', async (req: Request, res: Response) => {
   const ttlHours = Math.min(168, Math.max(1, parseInt(String(req.query.ttlHours ?? '24'), 10)));
   const ttlMs = ttlHours * 60 * 60 * 1000;
 
-  try {
-    const cached = await getFreshForecast(req.restaurantId!, ttlMs);
-    if (cached) {
-      return res.json({ data: { cached: true, ...cached.payload }, error: null });
-    }
-    return res.json({ data: { cached: false, items: [], narrative: null }, error: null });
-  } catch {
-    return res.status(500).json({ data: null, error: 'Failed to read forecast' });
+  const cached = await getFreshForecast(req.restaurantId!, ttlMs);
+  if (cached) {
+    return res.json({ data: { cached: true, ...cached.payload }, error: null });
   }
+  return res.json({ data: { cached: false, items: [], narrative: null }, error: null });
 });
 
 // POST /api/advisor/forecast/refresh

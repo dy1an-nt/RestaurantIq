@@ -1,4 +1,5 @@
 import { supabase } from '../db';
+import { ApiError } from '../middleware/errorHandler';
 
 // ---------------------------------------------------------------------------
 // Channel Margin Service
@@ -122,12 +123,6 @@ export interface ChannelMarginResult {
 // Error class
 // ---------------------------------------------------------------------------
 
-/**
- * Thrown for upstream (Supabase) failures so the route can map to a stable 500
- * with a client-safe message instead of leaking internals.
- */
-export class ChannelMarginError extends Error {}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -165,7 +160,7 @@ const DELIVERY_SOURCE = 'doordash';
  * only for those order ids — cross-tenant row access is impossible because a
  * tenant's order ids are never visible to another tenant's request.
  *
- * @throws {ChannelMarginError} when any upstream Supabase query fails.
+ * @throws {ApiError} (500) when any upstream Supabase query fails.
  */
 export async function analyzeChannelMargins(
   restaurantId: string,
@@ -178,7 +173,7 @@ export async function analyzeChannelMargins(
     .select('id, name, price_cents, cost_cents')
     .eq('restaurant_id', restaurantId);
 
-  if (mErr) throw new ChannelMarginError('Failed to fetch menu items');
+  if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
 
   // 2. Last-30-day orders (id + source + ordered_at only — no PII, no totals)
   const since = new Date();
@@ -190,7 +185,7 @@ export async function analyzeChannelMargins(
     .eq('restaurant_id', restaurantId)
     .gte('ordered_at', since.toISOString());
 
-  if (oErr) throw new ChannelMarginError('Failed to fetch orders');
+  if (oErr) throw new ApiError(500, 'Failed to fetch orders', { cause: oErr });
 
   const orderRows = (orders ?? []) as OrderRow[];
 
@@ -207,7 +202,7 @@ export async function analyzeChannelMargins(
         .select('order_id, menu_item_id, quantity, unit_price_cents')
         .in('order_id', idBatch);
 
-      if (iErr) throw new ChannelMarginError('Failed to fetch order items');
+      if (iErr) throw new ApiError(500, 'Failed to fetch order items', { cause: iErr });
       allOrderItems.push(...((items ?? []) as OrderItemRow[]));
     }
   }

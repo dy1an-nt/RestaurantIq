@@ -5,11 +5,9 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { resolveWindow, windowQuerySchema, WindowQuery } from '../lib/analyticsWindow';
-import { analyzeMargins, MarginAnalysisError } from '../services/marginAnalysisService';
-import {
-  analyzeChannelMargins,
-  ChannelMarginError,
-} from '../services/channelMarginService';
+import { ApiError } from '../middleware/errorHandler';
+import { analyzeMargins } from '../services/marginAnalysisService';
+import { analyzeChannelMargins } from '../services/channelMarginService';
 
 /**
  * Page a full-table read with an explicit order + `.range()`, so the read
@@ -111,43 +109,33 @@ router.get(
   // an explicit order + .range() — PostgREST silently caps an unranged
   // select at ~1000 rows, and a 90-day window for a busy restaurant can
   // exceed that with no error.
-  let rows: DailySummaryRow[];
-  try {
-    rows = await selectAllPaged<DailySummaryRow>((from_, to_) =>
-      supabase
-        .from('daily_summaries')
-        .select(
-          'menu_item_id, date, total_quantity, total_revenue_cents, total_orders, menu_items(name, category)',
-        )
-        .eq('restaurant_id', req.restaurantId!)
-        .gte('date', from)
-        .lte('date', to)
-        .order('date', { ascending: true })
-        .range(from_, to_),
-    );
-  } catch {
-    return res.status(500).json({ data: null, error: 'Failed to fetch daily summaries' });
-  }
+  const rows = await selectAllPaged<DailySummaryRow>((from_, to_) =>
+    supabase
+      .from('daily_summaries')
+      .select(
+        'menu_item_id, date, total_quantity, total_revenue_cents, total_orders, menu_items(name, category)',
+      )
+      .eq('restaurant_id', req.restaurantId!)
+      .gte('date', from)
+      .lte('date', to)
+      .order('date', { ascending: true })
+      .range(from_, to_),
+  );
 
   // Fetch orders for the window — only the two columns we need. Both this
   // filter and the daily_summaries filter above derive from the SAME `from`
   // (and both are bounded by the same `now`), so hourlyDistribution and
   // revenueTrend cover identical spans and AOV divides across a matched range.
-  let orderRows: OrderRow[];
-  try {
-    orderRows = await selectAllPaged<OrderRow>((from_, to_) =>
-      supabase
-        .from('orders')
-        .select('ordered_at, total_cents')
-        .eq('restaurant_id', req.restaurantId!)
-        .gte('ordered_at', fromIso)
-        .lte('ordered_at', nowIso)
-        .order('ordered_at', { ascending: true })
-        .range(from_, to_),
-    );
-  } catch {
-    return res.status(500).json({ data: null, error: 'Failed to fetch orders' });
-  }
+  const orderRows = await selectAllPaged<OrderRow>((from_, to_) =>
+    supabase
+      .from('orders')
+      .select('ordered_at, total_cents')
+      .eq('restaurant_id', req.restaurantId!)
+      .gte('ordered_at', fromIso)
+      .lte('ordered_at', nowIso)
+      .order('ordered_at', { ascending: true })
+      .range(from_, to_),
+  );
 
   // Earliest order date for this restaurant, scoped to the tenant — an
   // unscoped "oldest order" query would leak another tenant's history into
@@ -159,9 +147,7 @@ router.get(
     .order('ordered_at', { ascending: true })
     .limit(1);
 
-  if (earliestErr) {
-    return res.status(500).json({ data: null, error: 'Failed to fetch orders' });
-  }
+  if (earliestErr) throw new ApiError(500, 'Failed to fetch orders', { cause: earliestErr });
 
   const earliestOrderedAt = (earliestRows as { ordered_at: string }[] | null)?.[0]?.ordered_at ?? null;
   const earliestDataDate = earliestOrderedAt ? earliestOrderedAt.split('T')[0] : null;
@@ -256,14 +242,8 @@ router.get(
 // return the response. All math/classification lives in the service.
 // ---------------------------------------------------------------------------
 router.get('/margins', async (req: Request, res: Response) => {
-  try {
-    const data = await analyzeMargins(req.restaurantId!);
-    return res.json({ data, error: null });
-  } catch (err) {
-    const message =
-      err instanceof MarginAnalysisError ? err.message : 'Failed to analyze margins';
-    return res.status(500).json({ data: null, error: message });
-  }
+  const data = await analyzeMargins(req.restaurantId!);
+  return res.json({ data, error: null });
 });
 
 // ---------------------------------------------------------------------------
@@ -282,18 +262,12 @@ router.get('/channel-margins', async (req: Request, res: Response) => {
     doordash_flat_fee_cents: number;
   };
 
-  try {
-    const data = await analyzeChannelMargins(
-      restaurant.id,
-      restaurant.doordash_commission_bps,
-      restaurant.doordash_flat_fee_cents,
-    );
-    return res.json({ data, error: null });
-  } catch (err) {
-    const message =
-      err instanceof ChannelMarginError ? err.message : 'Failed to analyze channel margins';
-    return res.status(500).json({ data: null, error: message });
-  }
+  const data = await analyzeChannelMargins(
+    restaurant.id,
+    restaurant.doordash_commission_bps,
+    restaurant.doordash_flat_fee_cents,
+  );
+  return res.json({ data, error: null });
 });
 
 // ---------------------------------------------------------------------------
@@ -327,8 +301,7 @@ router.patch(
     .single();
 
   if (uErr || !updated) {
-    console.error('[delivery-economics] update failed:', uErr?.message);
-    return res.status(500).json({ data: null, error: 'Failed to update delivery economics' });
+    throw new ApiError(500, 'Failed to update delivery economics', { cause: uErr });
   }
 
   return res.json({ data: updated, error: null });

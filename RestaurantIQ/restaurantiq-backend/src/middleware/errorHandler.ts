@@ -23,22 +23,40 @@ import { Request, Response, NextFunction } from 'express';
  * a specific status with a client-safe message:
  *
  *   throw new ApiError(404, 'Restaurant not found');
+ *   if (error) throw new ApiError(500, 'Failed to fetch alerts', { cause: error });
  *
- * `expose` controls whether the message is sent to the client. It defaults to
- * true for 4xx (client errors are safe to describe) and false for 5xx (server
- * errors must not leak internals).
+ * The message is written for the client and is sent as-is at any status. Put
+ * internals (the Supabase error, a stack) in `cause`: it is logged, never sent.
+ * Pass `expose: false` to send the generic "Internal server error" instead.
+ * Anything thrown that is not an ApiError is never described to a production
+ * client.
  */
 export class ApiError extends Error {
   status: number;
   expose: boolean;
+  /** The underlying error (e.g. a Supabase `error`), logged server-side only. */
+  cause?: unknown;
 
-  constructor(status: number, message: string, expose?: boolean) {
+  constructor(
+    status: number,
+    message: string,
+    options: { expose?: boolean; cause?: unknown } = {},
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.expose = expose ?? status < 500;
+    this.expose = options.expose ?? true;
+    this.cause = options.cause;
   }
 }
+
+const causeMessage = (err: unknown): string | undefined => {
+  if (!(err instanceof ApiError) || err.cause === undefined) return undefined;
+  const { cause } = err;
+  if (cause instanceof Error) return cause.message;
+  const message = (cause as { message?: unknown })?.message;
+  return typeof message === 'string' ? message : String(cause);
+};
 
 /** 404 for any route that didn't match. Mounted after all routers. */
 export const notFoundHandler = (req: Request, res: Response): void => {
@@ -84,6 +102,7 @@ export const errorHandler = (
       path: req.originalUrl,
       status,
       message: rawMessage,
+      cause: causeMessage(err),
       stack: err instanceof Error ? err.stack : undefined,
     }),
   );

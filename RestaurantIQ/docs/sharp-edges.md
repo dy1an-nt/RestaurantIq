@@ -15,7 +15,8 @@ block, add it to this list in the same PR. Paths are under
 | Job | Helper | Where |
 | --- | --- | --- |
 | Resolve the caller's restaurant (the tenant boundary) | `requireRestaurant(columns?)`, sets `req.restaurantId` and `req.restaurant` | backend `middleware/requireRestaurant.ts` |
-| Return an error from a route | `throw`, or `throw new ApiError(status, message)`. `express-async-errors` forwards it to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
+| Check a client-sent restaurant id | `requireRestaurantMatch(getId)` after `requireRestaurant()`, 404 on mismatch | backend `middleware/requireRestaurant.ts` |
+| Return an error from a route | `throw new ApiError(status, message, { cause })`. The message is sent to the client; the Supabase error goes in `cause` and is only logged. `express-async-errors` forwards any throw to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
 | Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
@@ -48,6 +49,12 @@ block, add it to this list in the same PR. Paths are under
   by default. A job interrupted this way stays `running` forever, because
   nothing reaps that state: `findDueRetryJobs` only returns `pending_retry`,
   so every other failure path self-heals on a timer and this one does not.
+
+- **Raw errors reach the client outside production.** `errorHandler` sends the
+  real message of any thrown error that is not an `ApiError` unless
+  `NODE_ENV=production`. A deploy with `NODE_ENV` unset sends Supabase and Node
+  internals to clients. Throw `ApiError` with the details in `cause`, and set
+  `NODE_ENV=production` on every deployed environment.
 
 ## Supabase / PostgREST
 

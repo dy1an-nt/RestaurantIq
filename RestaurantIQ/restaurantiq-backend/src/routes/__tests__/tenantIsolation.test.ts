@@ -11,7 +11,7 @@
  *      an authenticated user with no restaurant row.
  *   3. Wrong-tenant matrix — for every route that touches a tenant-scoped
  *      resource via URL param or body, a valid token for user A against user
- *      B's resource must 403/404 AND leave B's rows untouched. Reads must
+ *      B's resource must 404 AND leave B's rows untouched. Reads must
  *      never include B's rows.
  *
  * Real code under test: authMiddleware (actual HS256 JWT verification),
@@ -137,6 +137,7 @@ const send = (method: string, url: string) =>
 
 // Routers where requireRestaurant resolves the tenant before any handler runs.
 const TENANT_RESOLVED_MOUNTS = new Set([
+  '/api/restaurants', // menu items
   '/api/insights',
   '/api/integrations', // syncStatus router only (square/doordash have their own mounts)
   '/api/alerts',
@@ -279,27 +280,71 @@ describe('restaurant routes — /api/restaurant', () => {
     expect(res.body.data.id).toBe(REST_A);
     expect(res.body.data.name).toBe('A Diner');
   });
+
+  it('GET /me 404s for a user with no restaurant', async () => {
+    seedTenants();
+    const res = await request(app)
+      .get('/api/restaurant/me')
+      .set({ Authorization: `Bearer ${tokenFor('user-with-nothing')}` });
+    expect(res.status).toBe(404);
+    expect(res.body.data).toBeNull();
+  });
+});
+
+// A foreign restaurant id and an id that exists nowhere must get the same
+// response, so the status and body never reveal which ids belong to a tenant.
+describe('client-sent restaurant ids — no existence oracle', () => {
+  it.each([
+    ['GET', (id: string) => `/api/restaurants/${id}/menu-items`, undefined],
+    ['PATCH', (id: string) => `/api/restaurants/${id}/menu-items/item-b`, () => ({ name: 'x' })],
+    [
+      'POST',
+      () => '/api/integrations/square/connect',
+      (id: string) => ({ restaurant_id: id, location_id: 'l', access_token: 't' }),
+    ],
+    ['POST', () => '/api/integrations/square/sync', (id: string) => ({ restaurant_id: id })],
+    [
+      'POST',
+      () => '/api/integrations/doordash/connect',
+      (id: string) => ({ restaurant_id: id, store_id: 's', access_token: 't' }),
+    ],
+    ['POST', () => '/api/integrations/doordash/disconnect', (id: string) => ({ restaurant_id: id })],
+    ['POST', () => '/api/integrations/doordash/sync', (id: string) => ({ restaurant_id: id })],
+  ] as const)('%s %p answers a foreign id exactly like a missing one', async (method, url, body) => {
+    seedTenants();
+    const call = (id: string) => {
+      const req = send(method, url(id)).set(asA);
+      return body ? req.send(body(id)) : req;
+    };
+    const foreign = await call(REST_B);
+    const missing = await call('rest-does-not-exist');
+    expect(foreign.status).toBe(404);
+    expect({ status: foreign.status, body: foreign.body }).toEqual({
+      status: missing.status,
+      body: missing.body,
+    });
+  });
 });
 
 describe('menu items — /api/restaurants/:restaurantId/menu-items', () => {
-  it("GET 403s for another tenant's restaurantId", async () => {
+  it("GET 404s for another tenant's restaurantId", async () => {
     seedTenants();
     seedMenuItems();
     const res = await request(app)
       .get(`/api/restaurants/${REST_B}/menu-items`)
       .set(asA);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     expect(res.body.data).toBeNull();
   });
 
-  it("PATCH 403s and does not mutate another tenant's item", async () => {
+  it("PATCH 404s and does not mutate another tenant's item", async () => {
     seedTenants();
     seedMenuItems();
     const res = await request(app)
       .patch(`/api/restaurants/${REST_B}/menu-items/item-b`)
       .set(asA)
       .send({ cost_cents: 1 });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     const b = fake.__rows('menu_items').find((r: any) => r.id === 'item-b');
     expect(b.cost_cents).toBe(250);
   });
@@ -479,25 +524,25 @@ describe('analytics — /api/analytics', () => {
 });
 
 describe('integrations — Square', () => {
-  it("POST /connect 403s and does not overwrite another tenant's credentials", async () => {
+  it("POST /connect 404s and does not overwrite another tenant's credentials", async () => {
     seedTenants();
     const res = await request(app)
       .post('/api/integrations/square/connect')
       .set(asA)
       .send({ restaurant_id: REST_B, location_id: 'evil-loc', access_token: 'stolen' });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     const b = fake.__rows('restaurants').find((r: any) => r.id === REST_B);
     expect(b.square_access_token).toBe('b-square-token');
     expect(b.square_location_id).toBe('loc-b');
   });
 
-  it("POST /sync 403s for another tenant's restaurant and never dispatches a sync", async () => {
+  it("POST /sync 404s for another tenant's restaurant and never dispatches a sync", async () => {
     seedTenants();
     const res = await request(app)
       .post('/api/integrations/square/sync')
       .set(asA)
       .send({ restaurant_id: REST_B });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     expect(syncIntegrationMock).not.toHaveBeenCalled();
   });
 
@@ -529,36 +574,36 @@ describe('integrations — Square', () => {
 });
 
 describe('integrations — DoorDash', () => {
-  it("POST /connect 403s and does not overwrite another tenant's credentials", async () => {
+  it("POST /connect 404s and does not overwrite another tenant's credentials", async () => {
     seedTenants();
     const res = await request(app)
       .post('/api/integrations/doordash/connect')
       .set(asA)
       .send({ restaurant_id: REST_B, store_id: 'evil-store', access_token: 'stolen' });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     const b = fake.__rows('restaurants').find((r: any) => r.id === REST_B);
     expect(b.doordash_access_token).toBe('b-doordash-token');
     expect(b.doordash_store_id).toBe('store-b');
   });
 
-  it("POST /disconnect 403s and leaves another tenant connected", async () => {
+  it("POST /disconnect 404s and leaves another tenant connected", async () => {
     seedTenants();
     const res = await request(app)
       .post('/api/integrations/doordash/disconnect')
       .set(asA)
       .send({ restaurant_id: REST_B });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     const b = fake.__rows('restaurants').find((r: any) => r.id === REST_B);
     expect(b.delivery_connected).toBe(true);
   });
 
-  it("POST /sync 403s for another tenant's restaurant and never dispatches a sync", async () => {
+  it("POST /sync 404s for another tenant's restaurant and never dispatches a sync", async () => {
     seedTenants();
     const res = await request(app)
       .post('/api/integrations/doordash/sync')
       .set(asA)
       .send({ restaurant_id: REST_B });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
     expect(syncIntegrationMock).not.toHaveBeenCalled();
   });
 });

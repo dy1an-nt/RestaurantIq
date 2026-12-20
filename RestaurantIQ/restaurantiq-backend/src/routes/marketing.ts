@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
+import { ApiError } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
 import { createAiRateLimiter } from '../middleware/rateLimit';
 import { generateMarketingCopy } from '../services/marketingService';
@@ -60,10 +61,7 @@ router.post(
     .gte('date', sinceStr)
     .order('date', { ascending: true });
 
-  if (sErr) {
-    console.error('[marketing] daily_summaries query failed:', sErr.message);
-    return res.status(500).json({ data: null, error: 'Failed to fetch performance data' });
-  }
+  if (sErr) throw new ApiError(500, 'Failed to fetch performance data', { cause: sErr });
 
   // Gather recent alerts for this item (up to 3, newest first).
   const { data: alerts, error: aErr } = await supabase
@@ -74,10 +72,7 @@ router.post(
     .order('created_at', { ascending: false })
     .limit(3);
 
-  if (aErr) {
-    console.error('[marketing] alerts query failed:', aErr.message);
-    return res.status(500).json({ data: null, error: 'Failed to fetch alert data' });
-  }
+  if (aErr) throw new ApiError(500, 'Failed to fetch alert data', { cause: aErr });
 
   try {
     const result = await generateMarketingCopy({
