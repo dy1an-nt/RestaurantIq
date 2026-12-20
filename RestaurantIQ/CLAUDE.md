@@ -51,9 +51,13 @@ when a step feels unnecessary. That feeling is exactly what they exist to overri
 
 - **Read the file you are editing, in this session, first.** Never edit from memory
   of a file or from what another file implies about it.
-- **Copy an existing pattern.** Find the closest existing route / controller /
-  component and match its shape. Consistency is a feature of this codebase; novel
-  structure needs a stated reason.
+- **Use the shared helper, then copy the newest pattern.** Check the **Shared
+  helpers** list in `docs/sharp-edges.md` and call the helper that covers the
+  job. For the rest of the shape, match the most recently written file of the
+  same kind (`git log -1 --format=%cs -- <file>` dates it). A file that still
+  hand-rolls a shared helper is a cleanup target: list it as a suggestion and
+  build from the helper instead. Consistency is a feature of this codebase;
+  novel structure needs a stated reason.
 - **Never invent an API.** Before calling any function, endpoint, or library method
   not read in this session: read its definition, or confirm the dependency exists in
   `package.json`. If it can't be verified, say so instead of guessing.
@@ -157,4 +161,5 @@ real `qa-agent` security pass regardless of size.
 - Recharts for all data visualizations
 - No console.log in committed code
 - No em dashes in any prose written for this repo: docs, README, commit messages, PR descriptions, code comments, and user-facing copy. Use a period or a comma. Parentheses and en dashes are not a workaround; if a thought needs separation, end the sentence. The `/unslop` skill carries the full prose rules
+- Code comments explain why the code is the way it is now. Sprint numbers, review ids, and how the code got here belong in git history and `docs/archive/`
 - Known pitfalls live in `docs/sharp-edges.md` (canonical) with full war stories in `docs/bugs.md`. New pattern-level bugs get recorded there, not in agent definitions
