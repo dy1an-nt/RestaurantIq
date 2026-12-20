@@ -45,7 +45,7 @@ describe('lib/dates', () => {
         const now = new Date(${JSON.stringify(instant)});
         const local = new Date(now);
         local.setDate(local.getDate() - 30);
-        console.log(JSON.stringify({
+        process.stdout.write(JSON.stringify({
           localDay: local.getDate(),
           from: utcDateDaysAgo(30, now),
           today: toUtcDateString(now),
