@@ -19,6 +19,7 @@ block, add it to this list in the same PR. Paths are under
 | Return an error from a route | `throw new ApiError(status, message, { cause })`. The message is sent to the client; the Supabase error goes in `cause` and is only logged. `express-async-errors` forwards any throw to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
 | Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
+| Get a usable provider access token before a sync | `ensureFreshToken(restaurant, provider)` with the provider's `TokenProvider` (`SQUARE_TOKENS`, `DOORDASH_TOKENS`). A new integration adds its own `TokenProvider` rather than its own refresh function | backend `services/ingestion/ensureFreshToken.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
 | Call the backend from the UI | `apiFetch(path, init)` | frontend `lib/api.ts` |
