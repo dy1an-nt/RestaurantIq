@@ -319,7 +319,7 @@ describe('client-sent restaurant ids — no existence oracle', () => {
   });
 });
 
-describe('menu items — /api/menu-items', () => {
+describe('menu items: /api/menu-items', () => {
   it('GET returns only the caller’s items', async () => {
     seedTenants();
     seedMenuItems();
@@ -352,7 +352,7 @@ describe('menu items — /api/menu-items', () => {
   });
 });
 
-describe('menu items — legacy alias /api/restaurants/:restaurantId/menu-items', () => {
+describe('menu items: legacy alias /api/restaurants/:restaurantId/menu-items', () => {
   it("GET 404s for another tenant's restaurantId", async () => {
     seedTenants();
     seedMenuItems();
@@ -568,7 +568,7 @@ const PROVIDERS = [
   },
 ] as const;
 
-describe.each(PROVIDERS)('integrations — $name', (p) => {
+describe.each(PROVIDERS)('integrations: $name', (p) => {
   const base = `/api/integrations/${p.name}`;
   const rowOf = (id: string) => fake.__rows('restaurants').find((r: any) => r.id === id);
 
