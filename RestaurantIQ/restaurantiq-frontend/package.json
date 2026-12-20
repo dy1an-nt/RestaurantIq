@@ -18,7 +18,7 @@
     "@types/recharts": "^1.8.29",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.20.1",
+    "react-router-dom": "^7.18.8",
     "recharts": "^3.8.1"
   },
   "devDependencies": {
