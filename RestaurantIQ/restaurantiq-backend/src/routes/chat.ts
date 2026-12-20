@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
+import { ApiError } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
 import { createAiRateLimiter } from '../middleware/rateLimit';
 import { chatDailyCap, getChatUsage } from '../middleware/chatDailyCap';
@@ -59,7 +60,7 @@ router.get('/conversations', async (req: Request, res: Response) => {
     .eq('restaurant_id', req.restaurantId!)
     .order('updated_at', { ascending: false });
 
-  if (error) return res.status(500).json({ data: null, error: 'Failed to fetch conversations' });
+  if (error) throw new ApiError(500, 'Failed to fetch conversations', { cause: error });
 
   // Get message counts
   const ids = (conversations ?? []).map((c) => c.id);
@@ -99,7 +100,7 @@ router.post(
     .single();
 
   if (error || !conversation) {
-    return res.status(500).json({ data: null, error: 'Failed to create conversation' });
+    throw new ApiError(500, 'Failed to create conversation', { cause: error });
   }
 
   return res.json({ data: { conversation }, error: null });
@@ -125,7 +126,7 @@ router.get('/conversations/:id/messages', async (req: Request, res: Response) =>
     .eq('conversation_id', conversation.id)
     .order('created_at', { ascending: true });
 
-  if (msgErr) return res.status(500).json({ data: null, error: 'Failed to fetch messages' });
+  if (msgErr) throw new ApiError(500, 'Failed to fetch messages', { cause: msgErr });
 
   return res.json({ data: { conversation, messages: messages ?? [] }, error: null });
 });

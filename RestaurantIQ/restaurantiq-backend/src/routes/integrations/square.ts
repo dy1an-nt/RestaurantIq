@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { supabase } from '../../db';
 import { authMiddleware } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
+import { requireRestaurant, requireRestaurantMatch } from '../../middleware/requireRestaurant';
+import { ApiError } from '../../middleware/errorHandler';
 import { isMockMode } from '../../services/square/squareClient';
 import { encryptToken } from '../../lib/tokenCrypto';
 import { syncIntegration } from '../../services/syncScheduler';
@@ -26,6 +28,13 @@ const syncSchema = z.object({ restaurant_id: z.string().min(1) });
 const router = Router();
 
 router.use(authMiddleware);
+
+// The client still sends restaurant_id in the body. Resolve the caller's own
+// restaurant and 404 unless the two match, before any handler runs.
+const matchBody = requireRestaurantMatch(
+  (req) => (req.body as { restaurant_id?: unknown }).restaurant_id,
+);
+const ownRestaurant = [requireRestaurant(), matchBody];
 
 /**
  * GET /api/integrations/square/status
@@ -52,11 +61,8 @@ router.get('/status', (_req: Request, res: Response) => {
  * expires_in enable the automatic refresh flow (Sprint K) — sandbox PAT-style
  * tokens won't have them, in which case the integration behaves as before.
  */
-router.post('/connect', validateBody(connectSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { restaurant_id, location_id, access_token, refresh_token, expires_in } =
+router.post('/connect', validateBody(connectSchema), ...ownRestaurant, async (req: Request, res: Response) => {
+  const { location_id, access_token, refresh_token, expires_in } =
     req.body as z.infer<typeof connectSchema>;
 
   const updates: Record<string, unknown> = {
@@ -74,18 +80,12 @@ router.post('/connect', validateBody(connectSchema), async (req: Request, res: R
   const { data, error } = await supabase
     .from('restaurants')
     .update(updates)
-    .eq('id', restaurant_id)
-    .eq('user_id', userId)
+    .eq('id', req.restaurantId!)
     .select('id, square_location_id, pos_connected')
     .maybeSingle();
 
-  if (error) {
-    console.error(error);
-    return res.status(500).json({ data: null, error: 'Failed to connect Square' });
-  }
-  if (!data) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
+  if (error) throw new ApiError(500, 'Failed to connect Square', { cause: error });
+  if (!data) throw new ApiError(404, 'Restaurant not found');
 
   return res.json({ data, error: null });
 });
@@ -100,28 +100,13 @@ router.post('/connect', validateBody(connectSchema), async (req: Request, res: R
  * duplicate an in-flight scheduled run (returns 409 instead). In USE_MOCK mode
  * the ingest is a no-op that resolves immediately.
  */
-router.post('/sync', validateBody(syncSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { restaurant_id } = req.body as z.infer<typeof syncSchema>;
-
-  const { data: owned, error: ownerErr } = await supabase
-    .from('restaurants')
-    .select(SQUARE_CREDS_SELECT)
-    .eq('id', restaurant_id)
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (ownerErr) {
-    console.error(ownerErr);
-    return res.status(500).json({ data: null, error: 'Failed to verify restaurant ownership' });
-  }
-  if (!owned) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
-
-  const outcome = await syncIntegration(owned as any, 'square', 'manual');
+router.post(
+  '/sync',
+  validateBody(syncSchema),
+  requireRestaurant(SQUARE_CREDS_SELECT),
+  matchBody,
+  async (req: Request, res: Response) => {
+  const outcome = await syncIntegration(req.restaurant as unknown as Parameters<typeof syncIntegration>[0], 'square', 'manual');
 
   if (outcome.skipped && outcome.reason === 'locked') {
     return res

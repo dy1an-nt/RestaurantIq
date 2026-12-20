@@ -3,10 +3,15 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
+import { requireRestaurant, requireRestaurantMatch } from '../middleware/requireRestaurant';
+import { ApiError } from '../middleware/errorHandler';
 
 const router = Router();
 
 router.use(authMiddleware);
+router.use(requireRestaurant());
+
+const matchParam = requireRestaurantMatch((req) => req.params.restaurantId);
 
 // Editable fields on a menu item. Every field is optional, but at least one
 // must be present, and each is normalized to exactly what the DB should store
@@ -45,35 +50,15 @@ const updateMenuItemSchema = z
     { message: 'No fields to update' },
   );
 
-router.get('/:restaurantId/menu-items', async (req: Request, res: Response) => {
-  const { restaurantId } = req.params;
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { data: owned, error: ownerErr } = await supabase
-    .from('restaurants')
-    .select('id')
-    .eq('id', restaurantId)
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (ownerErr) {
-    console.error(ownerErr);
-    return res.status(500).json({ data: null, error: 'Failed to verify restaurant ownership' });
-  }
-  if (!owned) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
+router.get('/:restaurantId/menu-items', matchParam, async (req: Request, res: Response) => {
+  const restaurantId = req.restaurantId!;
 
   const { data: items, error: itemsErr } = await supabase
     .from('menu_items')
     .select('id, name, category, price_cents, cost_cents, source')
     .eq('restaurant_id', restaurantId);
 
-  if (itemsErr) {
-    console.error(itemsErr);
-    return res.status(500).json({ data: null, error: 'Failed to fetch menu items' });
-  }
+  if (itemsErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: itemsErr });
 
   const today = new Date();
   const start30 = new Date(today);
@@ -88,10 +73,7 @@ router.get('/:restaurantId/menu-items', async (req: Request, res: Response) => {
     .eq('restaurant_id', restaurantId)
     .gte('date', iso(start30));
 
-  if (sumErr) {
-    console.error(sumErr);
-    return res.status(500).json({ data: null, error: 'Failed to fetch summaries' });
-  }
+  if (sumErr) throw new ApiError(500, 'Failed to fetch summaries', { cause: sumErr });
 
   const byItem = new Map<string, { rev: number; ord: number; recentRev: number; priorRev: number }>();
   for (const s of summaries ?? []) {
@@ -128,27 +110,11 @@ router.get('/:restaurantId/menu-items', async (req: Request, res: Response) => {
 
 router.patch(
   '/:restaurantId/menu-items/:itemId',
+  matchParam,
   validateBody(updateMenuItemSchema),
   async (req: Request, res: Response) => {
-  const { restaurantId, itemId } = req.params;
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  // Verify ownership
-  const { data: owned, error: ownerErr } = await supabase
-    .from('restaurants')
-    .select('id')
-    .eq('id', restaurantId)
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (ownerErr) {
-    console.error(ownerErr);
-    return res.status(500).json({ data: null, error: 'Failed to verify restaurant ownership' });
-  }
-  if (!owned) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
+  const restaurantId = req.restaurantId!;
+  const { itemId } = req.params;
 
   // Body is already validated + normalized by updateMenuItemSchema; build the
   // update payload from exactly the fields the client supplied.
@@ -166,10 +132,7 @@ router.patch(
     .select('id, name, category, price_cents, cost_cents, source')
     .maybeSingle();
 
-  if (updateErr) {
-    console.error(updateErr);
-    return res.status(500).json({ data: null, error: 'Failed to update menu item' });
-  }
+  if (updateErr) throw new ApiError(500, 'Failed to update menu item', { cause: updateErr });
   if (!updated) {
     return res.status(404).json({ data: null, error: 'Menu item not found' });
   }

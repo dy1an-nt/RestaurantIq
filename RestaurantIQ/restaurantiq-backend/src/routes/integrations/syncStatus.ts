@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { supabase } from '../../db';
 import { authMiddleware } from '../../middleware/auth';
 import { requireRestaurant } from '../../middleware/requireRestaurant';
+import { ApiError } from '../../middleware/errorHandler';
 import { Provider, SyncStatus } from '../../services/syncScheduler';
 import { isLeader } from '../../services/scheduler/leaderElection';
 import {
@@ -59,8 +60,7 @@ router.get('/sync-status', async (req: Request, res: Response) => {
     .eq('restaurant_id', restaurant.id);
 
   if (statusErr) {
-    console.error('[sync-status] status lookup failed:', statusErr.message);
-    return res.status(500).json({ data: null, error: 'Failed to load integration health' });
+    throw new ApiError(500, 'Failed to load integration health', { cause: statusErr });
   }
 
   const byProvider = new Map<string, any>(
@@ -138,8 +138,7 @@ router.get('/sync-metrics', async (req: Request, res: Response) => {
   ]);
 
   if (statusRowsResult.error) {
-    console.error('[sync-metrics] status lookup failed:', statusRowsResult.error.message);
-    return res.status(500).json({ data: null, error: 'Failed to load sync metrics' });
+    throw new ApiError(500, 'Failed to load sync metrics', { cause: statusRowsResult.error });
   }
 
   const byProvider = new Map<string, any>(

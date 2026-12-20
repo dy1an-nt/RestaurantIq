@@ -2,11 +2,13 @@ import express from 'express';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
+import { requireRestaurant } from '../middleware/requireRestaurant';
 import {
   createRestaurant,
   getRestaurant,
   updateRestaurant,
   getMyRestaurant,
+  RESTAURANT_COLUMNS,
 } from '../controllers/restaurantController';
 
 const router = express.Router();
@@ -35,7 +37,7 @@ const updateRestaurantSchema = z.object({
 });
 
 router.post('/', validateBody(createRestaurantSchema), createRestaurant);
-router.get('/me', getMyRestaurant);   // must be defined before /:id
+router.get('/me', requireRestaurant(RESTAURANT_COLUMNS), getMyRestaurant);   // must be defined before /:id
 router.get('/:id', getRestaurant);
 router.put('/:id', validateBody(updateRestaurantSchema), updateRestaurant);
 

@@ -96,18 +96,19 @@ describe('createRestaurant', () => {
     expect(res.body.error).toMatch(/already exists/);
   });
 
-  it('returns a generic 500 for non-unique DB errors without leaking details', async () => {
-    mockState.insert = {
-      data: null,
-      error: { code: '08006', message: 'FATAL: connection failure to db host' },
-    };
+  it('throws a 500 ApiError for non-unique DB errors, with the DB error only as its cause', async () => {
+    const dbError = { code: '08006', message: 'FATAL: connection failure to db host' };
+    mockState.insert = { data: null, error: dbError };
 
     const res = makeRes();
-    await createRestaurant(makeReq({ name: 'Bistro' }), res);
-
-    expect(res.statusCode).toBe(500);
-    expect(res.body).toEqual({ data: null, error: 'Failed to create restaurant' });
-    expect(JSON.stringify(res.body)).not.toContain('connection failure');
+    await expect(createRestaurant(makeReq({ name: 'Bistro' }), res)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      message: 'Failed to create restaurant',
+      expose: true,
+      cause: dbError,
+    });
+    expect(res.json).not.toHaveBeenCalled();
   });
 
   it('returns 401 when the token has no user id', async () => {

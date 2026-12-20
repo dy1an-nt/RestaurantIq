@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { supabase } from '../../db';
 import { authMiddleware } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
+import { requireRestaurant, requireRestaurantMatch } from '../../middleware/requireRestaurant';
+import { ApiError } from '../../middleware/errorHandler';
 import { isMockMode } from '../../services/doordash/doordashClient';
 import { encryptToken } from '../../lib/tokenCrypto';
 import { syncIntegration } from '../../services/syncScheduler';
@@ -26,6 +28,13 @@ const restaurantIdSchema = z.object({ restaurant_id: z.string().min(1) });
 const router = Router();
 
 router.use(authMiddleware);
+
+// The client still sends restaurant_id in the body. Resolve the caller's own
+// restaurant and 404 unless the two match, before any handler runs.
+const matchBody = requireRestaurantMatch(
+  (req) => (req.body as { restaurant_id?: unknown }).restaurant_id,
+);
+const ownRestaurant = [requireRestaurant(), matchBody];
 
 /**
  * GET /api/integrations/doordash/status
@@ -52,11 +61,8 @@ router.get('/status', (_req: Request, res: Response) => {
  * square_access_token. Tokens are AES-GCM encrypted at rest (lib/tokenCrypto).
  * refresh_token / expires_in are optional and enable the proactive refresh flow.
  */
-router.post('/connect', validateBody(connectSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { restaurant_id, store_id, access_token, refresh_token, expires_in } =
+router.post('/connect', validateBody(connectSchema), ...ownRestaurant, async (req: Request, res: Response) => {
+  const { store_id, access_token, refresh_token, expires_in } =
     req.body as z.infer<typeof connectSchema>;
 
   const updates: Record<string, unknown> = {
@@ -74,18 +80,12 @@ router.post('/connect', validateBody(connectSchema), async (req: Request, res: R
   const { data, error } = await supabase
     .from('restaurants')
     .update(updates)
-    .eq('id', restaurant_id)
-    .eq('user_id', userId)
+    .eq('id', req.restaurantId!)
     .select('id, doordash_store_id, delivery_connected')
     .maybeSingle();
 
-  if (error) {
-    console.error(error);
-    return res.status(500).json({ data: null, error: 'Failed to connect DoorDash' });
-  }
-  if (!data) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
+  if (error) throw new ApiError(500, 'Failed to connect DoorDash', { cause: error });
+  if (!data) throw new ApiError(404, 'Restaurant not found');
 
   return res.json({ data, error: null });
 });
@@ -98,12 +98,7 @@ router.post('/connect', validateBody(connectSchema), async (req: Request, res: R
  * sprint's connect/disconnect UI mirror needs a backing endpoint.) Existing
  * DoorDash orders/summaries are intentionally left in place.
  */
-router.post('/disconnect', validateBody(restaurantIdSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { restaurant_id } = req.body as z.infer<typeof restaurantIdSchema>;
-
+router.post('/disconnect', validateBody(restaurantIdSchema), ...ownRestaurant, async (req: Request, res: Response) => {
   const { data, error } = await supabase
     .from('restaurants')
     .update({
@@ -113,18 +108,12 @@ router.post('/disconnect', validateBody(restaurantIdSchema), async (req: Request
       doordash_token_expires_at: null,
       delivery_connected: false,
     })
-    .eq('id', restaurant_id)
-    .eq('user_id', userId)
+    .eq('id', req.restaurantId!)
     .select('id, doordash_store_id, delivery_connected')
     .maybeSingle();
 
-  if (error) {
-    console.error(error);
-    return res.status(500).json({ data: null, error: 'Failed to disconnect DoorDash' });
-  }
-  if (!data) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
+  if (error) throw new ApiError(500, 'Failed to disconnect DoorDash', { cause: error });
+  if (!data) throw new ApiError(404, 'Restaurant not found');
 
   return res.json({ data, error: null });
 });
@@ -138,28 +127,13 @@ router.post('/disconnect', validateBody(restaurantIdSchema), async (req: Request
  * per-restaurant lock and status bookkeeping as the scheduler — it can never
  * duplicate an in-flight scheduled run (returns 409 instead).
  */
-router.post('/sync', validateBody(restaurantIdSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).user?.sub;
-  if (!userId) return res.status(401).json({ data: null, error: 'Unauthorized' });
-
-  const { restaurant_id } = req.body as z.infer<typeof restaurantIdSchema>;
-
-  const { data: owned, error: ownerErr } = await supabase
-    .from('restaurants')
-    .select(DOORDASH_CREDS_SELECT)
-    .eq('id', restaurant_id)
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (ownerErr) {
-    console.error(ownerErr);
-    return res.status(500).json({ data: null, error: 'Failed to verify restaurant ownership' });
-  }
-  if (!owned) {
-    return res.status(403).json({ data: null, error: 'Restaurant not found or access denied' });
-  }
-
-  const outcome = await syncIntegration(owned as any, 'doordash', 'manual');
+router.post(
+  '/sync',
+  validateBody(restaurantIdSchema),
+  requireRestaurant(DOORDASH_CREDS_SELECT),
+  matchBody,
+  async (req: Request, res: Response) => {
+  const outcome = await syncIntegration(req.restaurant as unknown as Parameters<typeof syncIntegration>[0], 'doordash', 'manual');
 
   if (outcome.skipped && outcome.reason === 'locked') {
     return res

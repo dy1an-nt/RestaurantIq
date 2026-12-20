@@ -1,4 +1,5 @@
 import { supabase } from '../db';
+import { ApiError } from '../middleware/errorHandler';
 
 // ---------------------------------------------------------------------------
 // Margin Analysis Service
@@ -50,10 +51,6 @@ export interface MarginAnalysisResult {
   missingCostItems: MissingCostItem[];
 }
 
-// Thrown for upstream (Supabase) failures so the route can map to a 500 with a
-// stable, client-safe message instead of leaking internals.
-export class MarginAnalysisError extends Error {}
-
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
   const idx = (sorted.length - 1) * p;
@@ -81,7 +78,7 @@ interface VelocityRow {
  * Fetches the restaurant's menu items and 30-day velocity, then computes margin
  * classification buckets, missing-cost items, and summary metrics.
  *
- * @throws {MarginAnalysisError} when an upstream Supabase query fails.
+ * @throws {ApiError} (500) when an upstream Supabase query fails.
  */
 export async function analyzeMargins(restaurantId: string): Promise<MarginAnalysisResult> {
   const { data: menuItems, error: mErr } = await supabase
@@ -89,9 +86,7 @@ export async function analyzeMargins(restaurantId: string): Promise<MarginAnalys
     .select('id, name, category, price_cents, cost_cents')
     .eq('restaurant_id', restaurantId);
 
-  if (mErr) {
-    throw new MarginAnalysisError('Failed to fetch menu items');
-  }
+  if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
 
   const since = new Date();
   since.setDate(since.getDate() - 30);
@@ -103,9 +98,7 @@ export async function analyzeMargins(restaurantId: string): Promise<MarginAnalys
     .eq('restaurant_id', restaurantId)
     .gte('date', sinceStr);
 
-  if (sErr) {
-    throw new MarginAnalysisError('Failed to fetch daily summaries');
-  }
+  if (sErr) throw new ApiError(500, 'Failed to fetch daily summaries', { cause: sErr });
 
   return buildMarginAnalysis((menuItems ?? []) as MenuItemRow[], (summaries ?? []) as VelocityRow[]);
 }

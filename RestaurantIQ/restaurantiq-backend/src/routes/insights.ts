@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
+import { ApiError } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
 import { createAiRateLimiter } from '../middleware/rateLimit';
 import { FALLBACK } from '../services/anthropicService';
@@ -51,37 +52,32 @@ router.get('/', async (req: Request, res: Response) => {
     status = parsed.data;
   }
 
-  try {
-    let state = await getGenerationState(req.restaurantId!);
-    if (!state) {
-      // First read ever for this restaurant — generate now (frequency guard
-      // doesn't apply to a restaurant with no state). Failures degrade to an
-      // empty list rather than a 5xx; the next sync retries generation.
-      try {
-        await generateAndPersistInsights(req.restaurantId!, { force: true });
-      } catch (err) {
-        console.error(
-          '[insights] lazy first generation failed:',
-          err instanceof Error ? err.message : err,
-        );
-      }
-      state = await getGenerationState(req.restaurantId!);
+  let state = await getGenerationState(req.restaurantId!);
+  if (!state) {
+    // First read ever for this restaurant — generate now (frequency guard
+    // doesn't apply to a restaurant with no state). Failures degrade to an
+    // empty list rather than a 5xx; the next sync retries generation.
+    try {
+      await generateAndPersistInsights(req.restaurantId!, { force: true });
+    } catch (err) {
+      console.error(
+        '[insights] lazy first generation failed:',
+        err instanceof Error ? err.message : err,
+      );
     }
-
-    const insights = await getStoredInsights(req.restaurantId!, status);
-    const meta = (state?.last_meta ?? null) as InsightsMeta | null;
-
-    // Thin-data empty state: preserve the pre-persistence contract of always
-    // returning at least the "not enough data yet" insight (not persisted).
-    if (status === 'active' && insights.length === 0 && (meta?.daysWithData ?? 0) < 3) {
-      return res.json({ data: { insights: FALLBACK.insights, meta }, error: null });
-    }
-
-    return res.json({ data: { insights, meta }, error: null });
-  } catch (err) {
-    console.error('[insights] read failed:', err instanceof Error ? err.message : err);
-    return res.status(500).json({ data: null, error: 'Failed to load insights' });
+    state = await getGenerationState(req.restaurantId!);
   }
+
+  const insights = await getStoredInsights(req.restaurantId!, status);
+  const meta = (state?.last_meta ?? null) as InsightsMeta | null;
+
+  // Thin-data empty state: preserve the pre-persistence contract of always
+  // returning at least the "not enough data yet" insight (not persisted).
+  if (status === 'active' && insights.length === 0 && (meta?.daysWithData ?? 0) < 3) {
+    return res.json({ data: { insights: FALLBACK.insights, meta }, error: null });
+  }
+
+  return res.json({ data: { insights, meta }, error: null });
 });
 
 /**
@@ -146,8 +142,7 @@ router.patch(
       if ((error as { code?: string }).code === '22P02') {
         return res.status(404).json({ data: null, error: 'Insight not found' });
       }
-      console.error('[insights] status update failed:', error.message);
-      return res.status(500).json({ data: null, error: 'Failed to update insight' });
+      throw new ApiError(500, 'Failed to update insight', { cause: error });
     }
     if (!updated) {
       return res.status(404).json({ data: null, error: 'Insight not found' });
