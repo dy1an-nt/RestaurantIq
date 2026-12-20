@@ -11,7 +11,6 @@
  * Every record is tagged source='doordash'; logs are prefixed [doordash].
  */
 import { supabase } from '../../db';
-import { decryptTokenSafe, encryptToken } from '../../lib/tokenCrypto';
 import {
   getDoorDashClient,
   isMockMode,
@@ -26,14 +25,15 @@ import {
   refreshDailySummaries,
   runAlerts,
 } from '../ingestion/persistence';
+import { ensureFreshToken, TokenProvider } from '../ingestion/ensureFreshToken';
 
-interface DoorDashCreds {
+type DoorDashCreds = {
   id: string;
   doordash_store_id: string | null;
   doordash_access_token: string | null;
   doordash_refresh_token: string | null;
   doordash_token_expires_at: string | null;
-}
+};
 
 const loadRestaurantCreds = async (restaurantId: string): Promise<DoorDashCreds> => {
   const { data, error } = await supabase
@@ -49,45 +49,17 @@ const loadRestaurantCreds = async (restaurantId: string): Promise<DoorDashCreds>
   return data as DoorDashCreds;
 };
 
-/**
- * Return a usable DoorDash access token, refreshing it first if it has expired
- * (or is about to) and a refresh token is available. A refreshed token is
- * persisted back to the restaurant row, encrypted — mirroring the connect path.
- */
-export const ensureFreshToken = async (restaurant: DoorDashCreds): Promise<string> => {
-  const current = decryptTokenSafe(restaurant.doordash_access_token ?? '');
-
-  const expiresAt = restaurant.doordash_token_expires_at
-    ? new Date(restaurant.doordash_token_expires_at).getTime()
-    : null;
-  // 60s skew buffer so we don't hand back a token that dies mid-sync.
-  const expired = expiresAt !== null && expiresAt - 60_000 <= Date.now();
-
-  if (!expired) return current;
-
-  const refreshToken = restaurant.doordash_refresh_token
-    ? decryptTokenSafe(restaurant.doordash_refresh_token)
-    : null;
-
-  const refreshed = await refreshAccessToken(refreshToken);
-  if (!refreshed) {
-    // Couldn't refresh — fall back to the existing token and let the API call
-    // surface a 401 with a clear message rather than failing opaquely here.
-    console.error('[doordash] access token expired and refresh unavailable — re-auth required');
-    return current;
-  }
-
-  const { error } = await supabase
-    .from('restaurants')
-    .update({
-      doordash_access_token: encryptToken(refreshed.accessToken),
-      doordash_token_expires_at: refreshed.expiresAt,
-    })
-    .eq('id', restaurant.id);
-  if (error) console.error('[doordash] failed to persist refreshed token:', error.message);
-  else console.error('[doordash] refreshed access token');
-
-  return refreshed.accessToken;
+/** DoorDash's columns on the restaurants row and its OAuth refresh call. */
+export const DOORDASH_TOKENS: TokenProvider = {
+  name: 'doordash',
+  label: 'DoorDash',
+  columns: {
+    accessToken: 'doordash_access_token',
+    refreshToken: 'doordash_refresh_token',
+    expiresAt: 'doordash_token_expires_at',
+    connected: 'delivery_connected',
+  },
+  refresh: refreshAccessToken,
 };
 
 export const ingestDoorDash = async (restaurantId: string): Promise<IngestResult> => {
@@ -98,7 +70,7 @@ export const ingestDoorDash = async (restaurantId: string): Promise<IngestResult
     throw new Error('Restaurant has no doordash_store_id — call /connect first.');
   }
 
-  const accessToken = isMockMode() ? null : await ensureFreshToken(restaurant);
+  const accessToken = isMockMode() ? null : await ensureFreshToken(restaurant, DOORDASH_TOKENS);
   const client = getDoorDashClient({
     accessToken,
     storeId: restaurant.doordash_store_id,

@@ -1,0 +1,142 @@
+/**
+ * The one access-token freshness check for every provider integration.
+ *
+ * Each provider supplies its column names and its network refresh call
+ * (TokenProvider); everything else is shared, so Square and DoorDash handle an
+ * expired, missing or legacy-encrypted token the same way.
+ */
+import { supabase } from '../../db';
+import {
+  decryptTokenSafe,
+  decryptTokenWithMeta,
+  encryptToken,
+  EncryptionKeyMismatchError,
+} from '../../lib/tokenCrypto';
+
+/** Refresh the access token when it expires within this window. */
+export const TOKEN_EXPIRY_WINDOW_MS = 5 * 60 * 1000;
+
+export interface RefreshedToken {
+  accessToken: string;
+  /** A rotated refresh token, or null/absent when the provider keeps the old one. */
+  refreshToken?: string | null;
+  /** ISO expiry of the new access token, or null when the provider omits it. */
+  expiresAt: string | null;
+}
+
+export interface TokenProvider {
+  /** Log prefix, e.g. 'square'. */
+  name: string;
+  /** Product name in user-facing errors, e.g. 'Square'. */
+  label: string;
+  columns: {
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: string;
+    /** Boolean "integration connected" flag on the restaurants row. */
+    connected: string;
+  };
+  refresh: (refreshToken: string | null) => Promise<RefreshedToken | null>;
+}
+
+export type TokenCreds = { id: string } & Record<string, unknown>;
+
+const column = (row: TokenCreds, name: string): string | null => {
+  const value = row[name];
+  return typeof value === 'string' && value.length > 0 ? value : null;
+};
+
+/**
+ * Decrypt the stored access token. A plaintext value (legacy row) is accepted
+ * and flagged for re-encryption. A value that looks encrypted but matches no
+ * configured key throws EncryptionKeyMismatchError, an operator error that the
+ * scheduler records as `failed` rather than "customer must reconnect".
+ */
+const readAccessToken = (
+  stored: string | null,
+): { plaintext: string; needsReEncrypt: boolean } => {
+  if (!stored) return { plaintext: '', needsReEncrypt: false };
+  if (!stored.includes(':')) return { plaintext: decryptTokenSafe(stored), needsReEncrypt: true };
+  try {
+    const meta = decryptTokenWithMeta(stored);
+    return { plaintext: meta.plaintext, needsReEncrypt: !meta.usedActiveKey };
+  } catch {
+    throw new EncryptionKeyMismatchError();
+  }
+};
+
+/**
+ * Return a usable access token, refreshing it first when it has expired or
+ * expires within TOKEN_EXPIRY_WINDOW_MS. A row with no recorded expiry is
+ * treated as fresh, since nothing proves it stale.
+ *
+ * Side effects on the restaurants row:
+ *  - Valid token stored under a legacy key or in plaintext: re-encrypted under
+ *    the active key.
+ *  - Successful refresh: new access token, expiry and refresh token persisted
+ *    (encrypted), and the integration marked connected. A failed write is
+ *    logged and the fresh token is still returned, so the sync can proceed.
+ *  - Failed refresh (none stored, or the provider refused): the integration is
+ *    marked disconnected and this throws. The message matches the scheduler's
+ *    isAuthError, so the job is recorded as token_expired and not retried.
+ */
+export const ensureFreshToken = async (
+  restaurant: TokenCreds,
+  provider: TokenProvider,
+): Promise<string> => {
+  const { name, label, columns } = provider;
+  const current = readAccessToken(column(restaurant, columns.accessToken));
+
+  const expiresAtIso = column(restaurant, columns.expiresAt);
+  const expiresAt = expiresAtIso ? new Date(expiresAtIso).getTime() : null;
+  const expired = expiresAt !== null && expiresAt - TOKEN_EXPIRY_WINDOW_MS <= Date.now();
+
+  if (!expired) {
+    if (current.needsReEncrypt && current.plaintext) {
+      const { error } = await supabase
+        .from('restaurants')
+        .update({ [columns.accessToken]: encryptToken(current.plaintext) })
+        .eq('id', restaurant.id);
+      if (error) {
+        console.error(`[${name}] failed to migrate access token ciphertext:`, error.message);
+      }
+    }
+    return current.plaintext;
+  }
+
+  const storedRefresh = column(restaurant, columns.refreshToken);
+  const refreshToken = storedRefresh ? decryptTokenSafe(storedRefresh) : null;
+
+  const refreshed = await provider.refresh(refreshToken);
+  if (!refreshed) {
+    const { error } = await supabase
+      .from('restaurants')
+      .update({ [columns.connected]: false })
+      .eq('id', restaurant.id);
+    if (error) {
+      console.error(`[${name}] failed to mark integration disconnected:`, error.message);
+    }
+    console.error(
+      `[${name}] token refresh failed`,
+      JSON.stringify({
+        restaurantId: restaurant.id,
+        reason: refreshToken ? 'refresh_request_failed' : 'missing_refresh_token',
+      }),
+    );
+    throw new Error(`${label} integration disconnected. Reconnect required.`);
+  }
+
+  const updates: Record<string, unknown> = {
+    [columns.accessToken]: encryptToken(refreshed.accessToken),
+    [columns.connected]: true,
+  };
+  if (refreshed.expiresAt) updates[columns.expiresAt] = refreshed.expiresAt;
+  // Keep the existing refresh token when the provider does not rotate it.
+  const nextRefresh = refreshed.refreshToken ?? refreshToken;
+  if (nextRefresh) updates[columns.refreshToken] = encryptToken(nextRefresh);
+
+  const { error } = await supabase.from('restaurants').update(updates).eq('id', restaurant.id);
+  if (error) console.error(`[${name}] failed to persist refreshed token:`, error.message);
+
+  return refreshed.accessToken;
+};
