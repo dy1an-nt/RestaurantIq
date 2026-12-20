@@ -28,9 +28,6 @@ interface Kpi {
   tooltip: string;
 }
 
-const dollars = formatDollars;
-const dollarsCents = formatCents;
-
 const KpiCard = ({ kpi }: { kpi: Kpi }) => (
   <div className="bg-surface border border-line rounded shadow-sm p-[18px]">
     <div className="w-9 h-9 rounded-[9px] bg-navy-50 text-navy-700 flex items-center justify-center mb-[14px]">
@@ -85,7 +82,7 @@ const DashboardKpis = () => {
         setKpis([
           {
             label: '30-Day Revenue',
-            value: dollars(revenue),
+            value: formatDollars(revenue),
             icon: 'margins',
             tooltip:
               'Menu-item sales (quantity × item price) over the last 30 days. May differ from your POS gross total, which can also include tax, tips, and discounts.',
@@ -98,7 +95,7 @@ const DashboardKpis = () => {
           },
           {
             label: 'Avg. Order Value',
-            value: dollarsCents(aov),
+            value: formatCents(aov),
             icon: 'dashboard',
             tooltip: '30-day menu revenue divided by the number of orders in the same window.',
           },

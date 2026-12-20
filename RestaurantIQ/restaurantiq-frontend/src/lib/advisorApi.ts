@@ -1,5 +1,4 @@
-import { Session } from '@supabase/supabase-js';
-import { apiFetch } from './api';
+import { apiJson } from './api';
 
 export interface ForecastItem {
   menu_item_id: string;
@@ -35,21 +34,13 @@ export interface ForecastResult {
   narrative: ForecastNarrative | null;
 }
 
-async function parseBody<T>(res: Response): Promise<T> {
-  const body = await res.json();
-  if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
-  return body.data as T;
+export function getForecast(): Promise<ForecastResult> {
+  return apiJson('/api/advisor/forecast');
 }
 
-export async function getForecast(_session: Session): Promise<ForecastResult> {
-  const res = await apiFetch('/api/advisor/forecast');
-  return parseBody<ForecastResult>(res);
-}
-
-export async function refreshForecast(_session: Session): Promise<ForecastResult> {
-  const res = await apiFetch('/api/advisor/forecast/refresh', {
+export function refreshForecast(): Promise<ForecastResult> {
+  return apiJson('/api/advisor/forecast/refresh', {
     method: 'POST',
     body: JSON.stringify({}),
   });
-  return parseBody<ForecastResult>(res);
 }

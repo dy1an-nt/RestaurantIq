@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { relativeTime } from '../lib/format';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
@@ -324,11 +324,9 @@ const SyncHealth = () => {
     const load = async (isInitial: boolean) => {
       if (isInitial) setLoading(true);
       try {
-        const res = await apiFetch('/api/integrations/sync-metrics');
-        const body = await res.json();
+        const metrics = await apiJson<SyncMetricsData>('/api/integrations/sync-metrics');
         if (cancelled) return;
-        if (!res.ok || body.error) throw new Error(body.error || `Request failed (${res.status})`);
-        setData(body.data as SyncMetricsData);
+        setData(metrics);
         setError(null);
       } catch (err: unknown) {
         if (cancelled) return;

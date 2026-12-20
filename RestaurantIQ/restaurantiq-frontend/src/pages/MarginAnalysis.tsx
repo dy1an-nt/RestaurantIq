@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { apiFetch } from '../lib/api';
-import { formatCents } from '../lib/format';
+import { apiJson } from '../lib/api';
+import { formatCents, formatDollars } from '../lib/format';
 import EmptyState from '../components/EmptyState';
 
 interface MarginItem {
@@ -43,7 +43,6 @@ interface MarginsData {
   missingCostItems: MissingCostItem[];
 }
 
-const fmt = formatCents;
 const fmtPct = (pct: number) => `${pct.toFixed(1)}%`;
 
 const marginColorClass = (pct: number): string => {
@@ -106,13 +105,13 @@ const CategorySection = ({ title, description, items, accent, emptyText }: Categ
             <tr key={item.id} className="border-t border-line hover:bg-canvas">
               <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
               <td className="px-4 py-3 text-sm text-ink-3">{item.category}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.price_cents)}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.cost_cents)}</td>
+              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
+              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.cost_cents)}</td>
               <td className={`px-4 py-3 text-sm font-semibold ${marginColorClass(item.margin_percent)}`}>
                 {fmtPct(item.margin_percent)}
               </td>
               <td className="px-4 py-3 text-sm text-ink-2">{item.orders_30d}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.profit_30d_cents)}</td>
+              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.profit_30d_cents)}</td>
             </tr>
           ))}
         </tbody>
@@ -132,10 +131,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchMargins = useCallback(async (signal: AbortSignal) => {
-    const res = await apiFetch('/api/analytics/margins', { signal });
-    const body = await res.json() as { data: MarginsData; error: string | null };
-    if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
-    return body.data;
+    return apiJson<MarginsData>('/api/analytics/margins', { signal });
   }, []);
 
   useEffect(() => {
@@ -251,7 +247,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
             <div className="bg-surface border border-line rounded p-5">
               <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">30-Day Profit</p>
               <p className="text-2xl font-bold mt-1 text-ink">
-                {fmt(data.summary.totalProfitCents)}
+                {formatCents(data.summary.totalProfitCents)}
               </p>
             </div>
 
@@ -307,7 +303,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                 >
                   <XAxis
                     type="number"
-                    tickFormatter={(v: number) => `$${(v / 100).toFixed(0)}`}
+                    tickFormatter={(v: number) => formatDollars(v)}
                     tick={{ fontSize: 11 }}
                   />
                   <YAxis
@@ -316,7 +312,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                     width={140}
                     tick={{ fontSize: 11 }}
                   />
-                  <Tooltip formatter={(v) => fmt(Number(v))} />
+                  <Tooltip formatter={(v) => formatCents(Number(v))} />
                   <Bar dataKey="profit" fill="#1e3a5f" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -380,7 +376,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                   {data.missingCostItems.map((item) => (
                     <tr key={item.id} className="border-t border-line hover:bg-canvas">
                       <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
-                      <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.price_cents)}</td>
+                      <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
                       <td className="px-4 py-3">
                         <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-600">
                           Cost Missing

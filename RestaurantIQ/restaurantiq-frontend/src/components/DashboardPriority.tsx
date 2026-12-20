@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
 import Icon, { IconName } from './Icons';
 
@@ -58,12 +58,11 @@ const DashboardPriority = () => {
 
     (async () => {
       try {
-        const res = await apiFetch('/api/alerts', { signal: controller.signal });
+        const alerts = await apiJson<Alert[] | null>('/api/alerts', { signal: controller.signal });
         if (cancelled) return;
-        const body: { data: Alert[] | null; error: string | null } = await res.json();
-        if (cancelled || !res.ok || body.error || !body.data) { setTop(null); return; }
+        if (!alerts) { setTop(null); return; }
 
-        const unread = body.data.filter((a) => !a.is_read);
+        const unread = alerts.filter((a) => !a.is_read);
         setUnreadCount(unread.length);
 
         // Most urgent first: severity, then most recent.

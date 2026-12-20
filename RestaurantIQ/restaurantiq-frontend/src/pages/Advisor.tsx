@@ -30,7 +30,7 @@ export default function Advisor() {
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
-    getForecast(session)
+    getForecast()
       .then((f) => { if (!cancelled) { setForecast(f); setLoading(false); } })
       .catch((e: unknown) => {
         if (!cancelled) {
@@ -46,7 +46,7 @@ export default function Advisor() {
     setRefreshing(true);
     setError(null);
     try {
-      const f = await refreshForecast(session);
+      const f = await refreshForecast();
       setForecast(f);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to generate forecast');

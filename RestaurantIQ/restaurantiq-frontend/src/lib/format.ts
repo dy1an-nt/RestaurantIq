@@ -1,15 +1,12 @@
 /**
- * Money formatting (Sprint R, review M3).
+ * The one place money becomes a display string. Every monetary value in this
+ * app is integer cents until it is shown, so components import these instead
+ * of dividing by 100 themselves; a local copy drifts (thousands separators,
+ * rounding) and the same amount then reads differently on two pages.
  *
- * Every monetary value in this app is stored and passed as integer cents and
- * formatted for display only (see CLAUDE.md conventions). Before this file, the
- * "cents → string" helper was redefined in ~9 components, each subtly different
- * (some added thousands separators, some didn't). That meant changing the money
- * format required editing nine files — or, more likely, missing one. These are
- * the single source of truth.
- *
- * Inputs are integer cents. `formatCents` is the default for any exact amount;
- * `formatDollars` is for compact KPI/headline figures where cents are noise.
+ * `formatCents` is the default for any exact amount, `formatDollars` for
+ * headline figures where cents are noise, and `formatCompactDollars` for chart
+ * axes and tight summaries.
  */
 
 /** `123456` → `"$1,234.56"`. Exact amount, thousands-separated, always 2dp. */
@@ -28,6 +25,19 @@ export function formatDollars(cents: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
+}
+
+/**
+ * `123456` → `"$1.2k"`, `95000` → `"$950"`, `-250000` → `"-$2.5k"`. Whole dollars
+ * below $1,000, one decimal of thousands above it.
+ */
+export function formatCompactDollars(cents: number): string {
+  const sign = cents < 0 ? '-' : '';
+  const dollars = Math.round(Math.abs(cents) / 100);
+  if (dollars >= 1000) {
+    return `${sign}$${(Math.round(dollars / 100) / 10).toLocaleString('en-US')}k`;
+  }
+  return `${sign}$${dollars}`;
 }
 
 /**

@@ -9,8 +9,8 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { apiFetch } from '../lib/api';
-import { formatCents } from '../lib/format';
+import { apiJson } from '../lib/api';
+import { formatCents, formatCompactDollars } from '../lib/format';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -77,12 +77,6 @@ interface ChannelMarginsData {
 // Formatting helpers
 // ---------------------------------------------------------------------------
 
-const fmt = formatCents;
-const fmtK = (cents: number): string => {
-  const d = cents / 100;
-  if (d >= 1000) return `$${(d / 1000).toFixed(1)}k`;
-  return `$${Math.round(d)}`;
-};
 const fmtPct = (pct: number): string => `${pct.toFixed(1)}%`;
 
 const marginColorClass = (pct: number): string => {
@@ -170,20 +164,15 @@ const SettingsPanel = ({ settings, onSaved }: SettingsPanelProps) => {
     const feeCents = Math.round(parseFloat(flatFeeDollars) * 100);
     setSaving(true);
     try {
-      const res = await apiFetch('/api/analytics/delivery-economics', {
+      const saved = await apiJson<DeliverySettings | null>('/api/analytics/delivery-economics', {
         method: 'PATCH',
         body: JSON.stringify({
           doordash_commission_bps: bps,
           doordash_flat_fee_cents: feeCents,
         }),
       });
-      const body = (await res.json()) as {
-        data: DeliverySettings | null;
-        error: string | null;
-      };
-      if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
-      if (body.data) {
-        onSaved(body.data);
+      if (saved) {
+        onSaved(saved);
         setSaveOk(true);
         setTimeout(() => setSaveOk(false), 3000);
       }
@@ -340,10 +329,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
   const [refetchKey, setRefetchKey] = useState(0);
 
   const fetchData = useCallback(async (signal: AbortSignal) => {
-    const res = await apiFetch('/api/analytics/channel-margins', { signal });
-    const body = (await res.json()) as { data: ChannelMarginsData; error: string | null };
-    if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
-    return body.data;
+    return apiJson<ChannelMarginsData>('/api/analytics/channel-margins', { signal });
   }, []);
 
   useEffect(() => {
@@ -530,18 +516,18 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
         <SummaryCard
           label="In-house net margin"
           value={fmtPct(inHouseNetPct)}
-          sub={`${summary.in_house.order_count} orders · ${fmtK(summary.in_house.net_cents)} net`}
+          sub={`${summary.in_house.order_count} orders · ${formatCompactDollars(summary.in_house.net_cents)} net`}
           valueClass={marginColorClass(inHouseNetPct)}
         />
         <SummaryCard
           label="Delivery net margin"
           value={fmtPct(deliveryNetPct)}
-          sub={`${summary.delivery.order_count} orders · ${fmtK(summary.delivery.net_cents)} net`}
+          sub={`${summary.delivery.order_count} orders · ${formatCompactDollars(summary.delivery.net_cents)} net`}
           valueClass={marginColorClass(deliveryNetPct)}
         />
         <SummaryCard
           label="Delivery tax paid (30d)"
-          value={fmtK(summary.delivery.delivery_tax_cents)}
+          value={formatCompactDollars(summary.delivery.delivery_tax_cents)}
           sub="DoorDash commission + fees"
           valueClass="text-warn"
         />
@@ -621,7 +607,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
                     <td className="px-4 py-3 text-sm font-semibold text-ink max-w-[180px] truncate" title={item.name}>
                       {item.name}
                     </td>
-                    <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.price_cents)}</td>
+                    <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
                     <td className={`px-4 py-3 text-sm font-semibold ${item.in_house ? marginColorClass(item.in_house.margin_percent) : 'text-ink-3'}`}>
                       {item.in_house ? fmtPct(item.in_house.margin_percent) : '—'}
                     </td>
@@ -635,7 +621,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
                       {item.delivery ? item.delivery.units : '—'}
                     </td>
                     <td className="px-4 py-3 text-sm text-ink-2">
-                      {item.delivery ? fmt(item.delivery.delivery_tax_cents) : '—'}
+                      {item.delivery ? formatCents(item.delivery.delivery_tax_cents) : '—'}
                     </td>
                     <td className={`px-4 py-3 text-sm ${item.margin_gap_percent !== null ? gapColorClass(item.margin_gap_percent) : 'text-ink-3'}`}>
                       {item.margin_gap_percent !== null
@@ -676,7 +662,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
               {missingCostItems.map((item) => (
                 <tr key={item.id} className="border-t border-line hover:bg-canvas transition-colors">
                   <td className="px-4 py-3 text-sm font-semibold text-ink">{item.name}</td>
-                  <td className="px-4 py-3 text-sm text-ink-2">{fmt(item.price_cents)}</td>
+                  <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
                   <td className="px-4 py-3">
                     <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-warn-bg text-warn">
                       Cost missing

@@ -7,6 +7,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+import { formatCents, formatCompactDollars } from '../../lib/format';
 
 interface RevenueTrendDataPoint {
   date: string;
@@ -23,12 +24,6 @@ const formatDate = (dateStr: string): string => {
   const [year, month, day] = dateStr.split('-').map(Number);
   const d = new Date(year, month - 1, day);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
-
-const formatDollars = (cents: number): string => {
-  const dollars = cents / 100;
-  if (dollars >= 1000) return `$${Math.round(dollars / 100) / 10}k`;
-  return `$${Math.round(dollars)}`;
 };
 
 const Skeleton = () => (
@@ -74,7 +69,7 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
           interval={tickInterval}
         />
         <YAxis
-          tickFormatter={(value: number) => formatDollars(value)}
+          tickFormatter={(value: number) => formatCompactDollars(value)}
           tick={{ fontSize: 11, fill: '#76808f', fontWeight: 600 }}
           tickLine={false}
           axisLine={false}
@@ -82,7 +77,7 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
         />
         <Tooltip
           formatter={(value) => {
-            const dollars = typeof value === 'number' ? `$${(value / 100).toFixed(2)}` : String(value);
+            const dollars = typeof value === 'number' ? formatCents(value) : String(value);
             return [dollars, 'Revenue'];
           }}
           labelStyle={{ color: '#1f2733', fontWeight: 600 }}

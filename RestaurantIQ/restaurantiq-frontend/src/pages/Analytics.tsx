@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import RevenueTrendChart from '../components/charts/RevenueTrendChart';
 import TopItemsChart from '../components/charts/TopItemsChart';
 import SalesHeatmap from '../components/charts/SalesHeatmap';
@@ -83,10 +83,7 @@ const Analytics = () => {
   }, [searchParams, setSearchParams]);
 
   const fetchDashboard = useCallback(async (days: AnalyticsWindow, signal: AbortSignal) => {
-    const res = await apiFetch(`/api/analytics/dashboard?days=${days}`, { signal });
-    const body = await res.json() as { data: AnalyticsDashboard; error: string | null };
-    if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
-    return body.data;
+    return apiJson<AnalyticsDashboard>(`/api/analytics/dashboard?days=${days}`, { signal });
   }, []);
 
   useEffect(() => {

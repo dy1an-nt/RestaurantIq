@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { relativeTime } from '../lib/format';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
@@ -113,9 +113,8 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await apiFetch(`${config.basePath}/status`);
-        const body = await res.json();
-        if (!cancelled && res.ok && !body.error) setStatus(body.data as IntegrationStatus);
+        const next = await apiJson<IntegrationStatus>(`${config.basePath}/status`);
+        if (!cancelled) setStatus(next);
       } catch {
         /* ignore */
       }
@@ -129,16 +128,18 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     setConnectBusy(true);
     setConnectMsg(null);
     try {
-      const res = await apiFetch(`${config.basePath}/connect`, {
-        method: 'POST',
-        body: JSON.stringify({
-          restaurant_id: restaurant.id,
-          [config.idField]: idValue.trim(),
-          access_token: accessToken.trim(),
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Connect failed (${res.status})`);
+      await apiJson(
+        `${config.basePath}/connect`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            restaurant_id: restaurant.id,
+            [config.idField]: idValue.trim(),
+            access_token: accessToken.trim(),
+          }),
+        },
+        'Connect failed',
+      );
       setConnectMsg({ tone: 'ok', text: `Connected. ${config.title} credentials saved.` });
       setAccessToken(''); // don't keep token in DOM
       await refresh();
@@ -156,13 +157,12 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     setSyncErr(null);
     setSyncResult(null);
     try {
-      const res = await apiFetch(`${config.basePath}/sync`, {
-        method: 'POST',
-        body: JSON.stringify({ restaurant_id: restaurant.id }),
-      });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Sync failed (${res.status})`);
-      setSyncResult(body.data as SyncResult);
+      const result = await apiJson<SyncResult>(
+        `${config.basePath}/sync`,
+        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+        'Sync failed',
+      );
+      setSyncResult(result);
     } catch (err: any) {
       setSyncErr(err.message);
     } finally {
@@ -176,12 +176,11 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     setDisconnectBusy(true);
     setConnectMsg(null);
     try {
-      const res = await apiFetch(`${config.basePath}/disconnect`, {
-        method: 'POST',
-        body: JSON.stringify({ restaurant_id: restaurant.id }),
-      });
-      const body = await res.json();
-      if (!res.ok || body.error) throw new Error(body.error || `Disconnect failed (${res.status})`);
+      await apiJson(
+        `${config.basePath}/disconnect`,
+        { method: 'POST', body: JSON.stringify({ restaurant_id: restaurant.id }) },
+        'Disconnect failed',
+      );
       setSyncResult(null);
       setConnectMsg({ tone: 'ok', text: `${config.title} disconnected.` });
       await refresh();
@@ -345,15 +344,15 @@ const Integrations = () => {
     if (!restaurant) return;
     const signal = healthAbort.current?.signal;
     try {
-      const res = await apiFetch('/api/integrations/sync-status', { signal });
-      const body = await res.json();
+      const next = await apiJson<Record<'square' | 'doordash', ProviderHealth>>(
+        '/api/integrations/sync-status',
+        { signal },
+      );
       // A slow response for the previously selected restaurant would otherwise
       // land in state after the user switched, showing the wrong provider
       // health under the new restaurant.
       if (signal?.aborted) return;
-      if (res.ok && !body.error) {
-        setHealth(body.data as Record<'square' | 'doordash', ProviderHealth>);
-      }
+      setHealth(next);
     } catch {
       /* health is best-effort, leave the prior value on failure */
     }

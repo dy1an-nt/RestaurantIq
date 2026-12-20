@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
+import { formatCents } from '../lib/format';
 
 export interface MenuItemPatch {
   id: string;
@@ -52,8 +53,11 @@ function parseDollars(raw: string): { cents: number | null; error: string | null
   return { cents, error: null };
 }
 
-/** Format integer cents to a dollar string for the input (e.g. "12.50"). */
-function centsToDollarString(cents: number | null): string {
+/**
+ * Integer cents as the bare "12.50" an <input> holds. Deliberately not
+ * formatCents: the field must not contain "$" or thousands separators.
+ */
+function centsToInputValue(cents: number | null): string {
   if (cents === null) return '';
   return (cents / 100).toFixed(2);
 }
@@ -61,7 +65,7 @@ function centsToDollarString(cents: number | null): string {
 const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category ?? '');
-  const [costInput, setCostInput] = useState(centsToDollarString(item.cost_cents));
+  const [costInput, setCostInput] = useState(centsToInputValue(item.cost_cents));
 
   const [costError, setCostError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -132,7 +136,7 @@ const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
     abortRef.current = controller;
 
     try {
-      const res = await apiFetch(
+      const saved = await apiJson<MenuItemPatch>(
         `/api/restaurants/${restaurantId}/menu-items/${item.id}`,
         {
           method: 'PATCH',
@@ -140,10 +144,8 @@ const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
           body: JSON.stringify(patch),
         }
       );
-      const body = await res.json() as { data: MenuItemPatch; error: string | null };
-      if (!res.ok || body.error) throw new Error(body.error ?? `Request failed (${res.status})`);
 
-      onSaved(body.data);
+      onSaved(saved);
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
       setServerError(err instanceof Error ? err.message : 'Save failed. Please try again.');
@@ -207,7 +209,7 @@ const EditMenuItemModal = ({ item, restaurantId, onClose, onSaved }: Props) => {
         <div>
           <label className="block text-sm font-medium text-gray-700">Price</label>
           <p className="mt-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700">
-            {centsToDollarString(item.price_cents) ? `$${centsToDollarString(item.price_cents)}` : '—'}
+            {formatCents(item.price_cents)}
           </p>
         </div>
 

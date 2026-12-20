@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from './api';
+import { apiJson } from './api';
 import { useAuth } from '../components/auth/AuthContext';
 
 interface AlertRow {
@@ -25,11 +25,9 @@ export function useUnreadAlerts(): number {
 
     (async () => {
       try {
-        const res = await apiFetch('/api/alerts', { signal: controller.signal });
-        if (cancelled) return;
-        const body: { data: AlertRow[] | null; error: string | null } = await res.json();
-        if (cancelled || !res.ok || body.error || !body.data) return;
-        setCount(body.data.filter((a) => !a.is_read).length);
+        const alerts = await apiJson<AlertRow[] | null>('/api/alerts', { signal: controller.signal });
+        if (cancelled || !alerts) return;
+        setCount(alerts.filter((a) => !a.is_read).length);
       } catch {
         // peripheral UI — ignore
       }

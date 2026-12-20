@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from './api';
+import { apiJson } from './api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 /**
@@ -48,19 +48,17 @@ export function useLastSynced(): SyncFreshness {
 
     (async () => {
       try {
-        const res = await apiFetch('/api/integrations/sync-status', {
-          signal: controller.signal,
-        });
-        const body = (await res.json()) as {
-          data: Record<string, ProviderHealth> | null;
-          error: string | null;
-        };
-        if (cancelled || !res.ok || !body.data) {
-          if (!cancelled) setState((s) => ({ ...s, loading: false }));
+        const health = await apiJson<Record<string, ProviderHealth> | null>(
+          '/api/integrations/sync-status',
+          { signal: controller.signal },
+        );
+        if (cancelled) return;
+        if (!health) {
+          setState((s) => ({ ...s, loading: false }));
           return;
         }
 
-        const providers = Object.values(body.data);
+        const providers = Object.values(health);
         const connected = providers.filter((p) => p.connected);
         const successes = connected
           .map((p) => p.last_success_at)

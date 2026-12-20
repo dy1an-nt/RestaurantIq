@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
 import { useRestaurant } from './restaurant/RestaurantContext';
 import Icon from './Icons';
@@ -411,19 +411,15 @@ const InsightsPanel = () => {
 
     (async () => {
       try {
-        const res = await apiFetch(`/api/insights?status=${status}`, { signal: controller.signal });
-        const body: { data: InsightsResult | null; error: string | null } = await res.json();
+        const result = await apiJson<InsightsResult | null>(`/api/insights?status=${status}`, {
+          signal: controller.signal,
+        });
 
-        if (!res.ok || body.error) {
-          setFetchState({ status: 'error', message: body.error ?? `Request failed (${res.status})` });
-          return;
-        }
-
-        const valid = parseInsights(body.data?.insights);
+        const valid = parseInsights(result?.insights);
         setFetchState(
           valid.length === 0
-            ? { status: 'empty', meta: body.data?.meta }
-            : { status: 'data', insights: valid, meta: body.data?.meta },
+            ? { status: 'empty', meta: result?.meta }
+            : { status: 'data', insights: valid, meta: result?.meta },
         );
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -449,17 +445,16 @@ const InsightsPanel = () => {
     setIsRefreshing(true);
     setActionError(null);
     try {
-      const res = await apiFetch('/api/insights/refresh', { method: 'POST' });
-      const body: { data: InsightsResult | null; error: string | null } | null =
-        await res.json().catch(() => null);
-      if (!res.ok || !body || body.error) {
-        throw new Error(body?.error ?? `Refresh failed (${res.status})`);
-      }
-      const valid = parseInsights(body.data?.insights);
+      const result = await apiJson<InsightsResult | null>(
+        '/api/insights/refresh',
+        { method: 'POST' },
+        'Refresh failed',
+      );
+      const valid = parseInsights(result?.insights);
       setFetchState(
         valid.length === 0
-          ? { status: 'empty', meta: body.data?.meta }
-          : { status: 'data', insights: valid, meta: body.data?.meta },
+          ? { status: 'empty', meta: result?.meta }
+          : { status: 'data', insights: valid, meta: result?.meta },
       );
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : 'Refresh failed — try again shortly.');
@@ -473,14 +468,11 @@ const InsightsPanel = () => {
     setActioningId(insight.id);
     setActionError(null);
     try {
-      const res = await apiFetch(`/api/insights/${insight.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: next }),
-      });
-      const body: { data: unknown; error: string | null } | null = await res.json().catch(() => null);
-      if (!res.ok || !body || body.error) {
-        throw new Error(body?.error ?? `Update failed (${res.status})`);
-      }
+      await apiJson(
+        `/api/insights/${insight.id}`,
+        { method: 'PATCH', body: JSON.stringify({ status: next }) },
+        'Update failed',
+      );
       // The insight left this tab's status — drop its card.
       setFetchState((prev) => {
         if (prev.status !== 'data') return prev;
