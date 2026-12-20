@@ -296,8 +296,20 @@ describe('restaurant routes — /api/restaurant', () => {
 describe('client-sent restaurant ids — no existence oracle', () => {
   it.each([
     ['GET', (id: string) => `/api/restaurants/${id}/menu-items`, undefined],
+    ['PATCH', (id: string) => `/api/restaurants/${id}/menu-items/item-b`, () => ({ name: 'x' })],
+    [
+      'POST',
+      () => '/api/integrations/square/connect',
+      (id: string) => ({ restaurant_id: id, location_id: 'l', access_token: 't' }),
+    ],
     ['POST', () => '/api/integrations/square/sync', (id: string) => ({ restaurant_id: id })],
+    [
+      'POST',
+      () => '/api/integrations/doordash/connect',
+      (id: string) => ({ restaurant_id: id, store_id: 's', access_token: 't' }),
+    ],
     ['POST', () => '/api/integrations/doordash/disconnect', (id: string) => ({ restaurant_id: id })],
+    ['POST', () => '/api/integrations/doordash/sync', (id: string) => ({ restaurant_id: id })],
   ] as const)('%s %p answers a foreign id exactly like a missing one', async (method, url, body) => {
     seedTenants();
     const call = (id: string) => {

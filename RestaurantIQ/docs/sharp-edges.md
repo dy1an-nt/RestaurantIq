@@ -50,6 +50,12 @@ block, add it to this list in the same PR. Paths are under
   nothing reaps that state: `findDueRetryJobs` only returns `pending_retry`,
   so every other failure path self-heals on a timer and this one does not.
 
+- **Raw errors reach the client outside production.** `errorHandler` sends the
+  real message of any thrown error that is not an `ApiError` unless
+  `NODE_ENV=production`. A deploy with `NODE_ENV` unset sends Supabase and Node
+  internals to clients. Throw `ApiError` with the details in `cause`, and set
+  `NODE_ENV=production` on every deployed environment.
+
 ## Supabase / PostgREST
 
 - **Embed shape depends on cardinality.** A to-one (many-to-one) embed returns an **object**;
