@@ -22,7 +22,14 @@ jest.mock('../../../db', () => ({
   },
 }));
 
-import { ensureFreshToken, TokenProvider } from '../ensureFreshToken';
+import {
+  ensureFreshToken,
+  refreshRefusedMessage,
+  refreshUnavailableMessage,
+  TokenProvider,
+} from '../ensureFreshToken';
+import { RefreshedToken } from '../tokenRefresh';
+import { isAuthError } from '../../syncScheduler';
 import { SQUARE_TOKENS } from '../../square/ingestSquare';
 import { DOORDASH_TOKENS } from '../../doordash/ingestDoorDash';
 import { refreshAccessToken as squareRefresh } from '../../square/squareClient';
@@ -36,6 +43,7 @@ import {
 const KEY = randomBytes(32).toString('hex');
 const HOUR = 60 * 60 * 1000;
 const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+const refreshed = (token: RefreshedToken) => ({ outcome: 'refreshed' as const, token });
 
 describe('provider wiring', () => {
   it('Square uses its own client refresh and the pos_connected flag', () => {
@@ -97,11 +105,9 @@ describe.each([
 
   it('refreshes an expired token and persists the new credentials', async () => {
     const newExpiry = inMs(HOUR);
-    refreshMock.mockResolvedValue({
-      accessToken: 'new-access',
-      refreshToken: 'new-refresh',
-      expiresAt: newExpiry,
-    });
+    refreshMock.mockResolvedValue(
+      refreshed({ accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: newExpiry }),
+    );
 
     await expect(ensureFreshToken(expired(), provider)).resolves.toBe('new-access');
     expect(refreshMock).toHaveBeenCalledWith('stored-refresh');
@@ -117,20 +123,41 @@ describe.each([
   });
 
   it('refreshes inside the 5 minute expiry window', async () => {
-    refreshMock.mockResolvedValue({ accessToken: 'windowed-access', expiresAt: inMs(HOUR) });
+    refreshMock.mockResolvedValue(
+      refreshed({ accessToken: 'windowed-access', expiresAt: inMs(HOUR) }),
+    );
     await expect(
       ensureFreshToken(creds({ [col.expiresAt]: inMs(2 * 60 * 1000) }), provider),
     ).resolves.toBe('windowed-access');
   });
 
   it('keeps the existing refresh token when the provider does not rotate it', async () => {
-    refreshMock.mockResolvedValue({ accessToken: 'new-access', expiresAt: inMs(HOUR) });
+    refreshMock.mockResolvedValue(refreshed({ accessToken: 'new-access', expiresAt: inMs(HOUR) }));
     await ensureFreshToken(expired(), provider);
     expect(decryptToken(mockUpdateCalls[0].payload[col.refreshToken])).toBe('stored-refresh');
   });
 
-  it('marks the integration disconnected and throws when refresh fails', async () => {
-    refreshMock.mockResolvedValue(null);
+  it('refreshes when the stored expiry is not a valid date', async () => {
+    refreshMock.mockResolvedValue(refreshed({ accessToken: 'new-access', expiresAt: inMs(HOUR) }));
+    await expect(
+      ensureFreshToken(creds({ [col.expiresAt]: 'not-a-date' }), provider),
+    ).resolves.toBe('new-access');
+    expect(refreshMock).toHaveBeenCalledWith('stored-refresh');
+  });
+
+  it.each(['provider', 'config'] as const)(
+    'throws without disconnecting when refresh is unavailable (%s)',
+    async (cause) => {
+      refreshMock.mockResolvedValue({ outcome: 'unavailable', cause });
+      await expect(ensureFreshToken(expired(), provider)).rejects.toThrow(
+        refreshUnavailableMessage(label, cause),
+      );
+      expect(mockUpdateCalls).toHaveLength(0);
+    },
+  );
+
+  it('marks the integration disconnected and throws when refresh is refused', async () => {
+    refreshMock.mockResolvedValue({ outcome: 'refused' });
     await expect(ensureFreshToken(expired(), provider)).rejects.toThrow(
       `${label} integration disconnected. Reconnect required.`,
     );
@@ -140,7 +167,7 @@ describe.each([
   });
 
   it('disconnects when expired and no refresh token is stored', async () => {
-    refreshMock.mockResolvedValue(null);
+    refreshMock.mockResolvedValue({ outcome: 'refused' });
     await expect(
       ensureFreshToken(expired({ [col.refreshToken]: null }), provider),
     ).rejects.toThrow(/disconnected/);
@@ -150,7 +177,7 @@ describe.each([
 
   it('still returns the refreshed token when persisting it fails', async () => {
     mockState.error = { message: 'db write failed' };
-    refreshMock.mockResolvedValue({ accessToken: 'new-access', expiresAt: inMs(HOUR) });
+    refreshMock.mockResolvedValue(refreshed({ accessToken: 'new-access', expiresAt: inMs(HOUR) }));
     await expect(ensureFreshToken(expired(), provider)).resolves.toBe('new-access');
     expect(mockUpdateCalls).toHaveLength(1);
   });
@@ -189,4 +216,17 @@ describe.each([
     ).rejects.toBeInstanceOf(EncryptionKeyMismatchError);
     expect(mockUpdateCalls).toHaveLength(0);
   });
+});
+
+describe.each(['Square', 'DoorDash'])('refresh errors vs the scheduler (%s)', (label) => {
+  it('a refused refresh is recorded as token_expired', () => {
+    expect(isAuthError(refreshRefusedMessage(label))).toBe(true);
+  });
+
+  it.each(['provider', 'config'] as const)(
+    'an unavailable refresh (%s) is recorded as failed and retried',
+    (cause) => {
+      expect(isAuthError(refreshUnavailableMessage(label, cause))).toBe(false);
+    },
+  );
 });
