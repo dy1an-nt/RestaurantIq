@@ -16,7 +16,7 @@ block, add it to this list in the same PR. Paths are under
 | --- | --- | --- |
 | Resolve the caller's restaurant (the tenant boundary) | `requireRestaurant(columns?)`, sets `req.restaurantId` and `req.restaurant` | backend `middleware/requireRestaurant.ts` |
 | Scope a request to the caller's restaurant | Use `req.restaurantId` from `requireRestaurant()`. Routes take no restaurant id from the client; `requireRestaurantMatch` survives only for the legacy menu-items alias and goes when that does | backend `middleware/requireRestaurant.ts` |
-| Add a provider integration's routes | `makeIntegrationRouter(config)` with the provider's `TokenProvider`; `supportsDisconnect` mounts `/disconnect` | backend `routes/integrations/makeIntegrationRouter.ts` |
+| Add a provider integration's routes | `makeIntegrationRouter(config)` with the provider's `TokenProvider`; `supportsDisconnect` mounts `/disconnect`, and `revoke` makes it also revoke the token at the provider | backend `routes/integrations/makeIntegrationRouter.ts` |
 | Return an error from a route | `throw new ApiError(status, message, { cause })`. The message is sent to the client; the Supabase error goes in `cause` and is only logged. `express-async-errors` forwards any throw to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
 | Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
@@ -146,6 +146,10 @@ block, add it to this list in the same PR. Paths are under
 
 - **SDK v37 mishandles `undefined` positional args** — produces malformed URLs with `&&&&`.
   Use the object-form call or pass only required args.
+- **OAuth revoke is seller-wide by default.** Square's `/oauth2/revoke` ends every
+  token our app holds for that seller, and two restaurants can share a seller, so
+  one tenant's disconnect would cut off the other. Send
+  `revoke_only_access_token: true`. (`revokeAccessToken` in `services/square/squareClient.ts`.)
 - **Line items reference catalog *variation* IDs**, not item IDs. `menu_items.external_id`
   must store the variation ID or order linkage breaks silently.
 

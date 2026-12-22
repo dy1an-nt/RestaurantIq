@@ -175,13 +175,22 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
     setDisconnectBusy(true);
     setConnectMsg(null);
     try {
-      await apiJson(
+      const result = await apiJson<{ revoked?: boolean }>(
         `${config.basePath}/disconnect`,
         { method: 'POST' },
         'Disconnect failed',
       );
       setSyncResult(null);
-      setConnectMsg({ tone: 'ok', text: `${config.title} disconnected.` });
+      // revoked is only sent by providers that revoke at their end. false means
+      // the credentials are gone here but the provider did not confirm it.
+      setConnectMsg(
+        result?.revoked === false
+          ? {
+              tone: 'err',
+              text: `${config.title} disconnected here, but ${config.title} did not confirm the token was revoked. If you pasted a token from the ${config.title} Developer Dashboard, rotate it there.`,
+            }
+          : { tone: 'ok', text: `${config.title} disconnected.` },
+      );
       await refresh();
       config.onHealthChange();
     } catch (err: any) {
@@ -387,6 +396,7 @@ const Integrations = () => {
     ),
     connected: !!restaurant?.square_location_id,
     connectedLabel: restaurant?.square_location_id ?? null,
+    supportsDisconnect: true,
     health: health?.square ?? null,
     onHealthChange: fetchHealth,
   };
