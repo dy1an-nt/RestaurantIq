@@ -52,6 +52,14 @@ export async function apiFetch(
   return fetch(apiUrl(path), { ...init, headers });
 }
 
+/** Thrown by `apiJson`; carries the HTTP status (0 when the request never got a response). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 /**
  * `apiFetch` plus the `{ data, error }` envelope: resolves to `data`, or throws
  * an Error carrying the server's `error` message. A response with no JSON body
@@ -65,13 +73,19 @@ export async function apiJson<T>(
   init: RequestInit = {},
   failure = 'Request failed',
 ): Promise<T> {
-  const res = await apiFetch(path, init);
+  let res: Response;
+  try {
+    res = await apiFetch(path, init);
+  } catch (err) {
+    // Network failure, CORS rejection, or the backend still waking up.
+    throw new ApiError(err instanceof Error ? err.message : failure, 0);
+  }
   const body = (await res.json().catch(() => null)) as {
     data: T;
     error: string | null;
   } | null;
   if (!res.ok || !body || body.error) {
-    throw new Error(body?.error || `${failure} (${res.status})`);
+    throw new ApiError(body?.error || `${failure} (${res.status})`, res.status);
   }
   return body.data;
 }
