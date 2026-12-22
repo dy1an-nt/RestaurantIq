@@ -46,10 +46,10 @@ interface MarginsData {
 const fmtPct = (pct: number) => `${pct.toFixed(1)}%`;
 
 const marginColorClass = (pct: number): string => {
-  if (pct < 0) return 'text-red-600';
-  if (pct < 25) return 'text-yellow-600';
+  if (pct < 0) return 'text-neg';
+  if (pct < 25) return 'text-warn';
   if (pct < 50) return 'text-ink';
-  return 'text-green-600';
+  return 'text-pos';
 };
 
 interface CategorySectionProps {
@@ -61,16 +61,16 @@ interface CategorySectionProps {
 }
 
 const accentBorderClass: Record<CategorySectionProps['accent'], string> = {
-  red: 'border-red-500',
-  yellow: 'border-yellow-400',
-  green: 'border-green-500',
+  red: 'border-neg',
+  yellow: 'border-warn',
+  green: 'border-pos',
   navy: 'border-navy-500',
 };
 
 const accentBadgeClass: Record<CategorySectionProps['accent'], string> = {
-  red: 'bg-red-100 text-red-700',
-  yellow: 'bg-yellow-100 text-yellow-700',
-  green: 'bg-green-100 text-green-700',
+  red: 'bg-neg-bg text-neg',
+  yellow: 'bg-warn-bg text-warn',
+  green: 'bg-pos-bg text-pos',
   navy: 'bg-navy-100 text-navy-800',
 };
 
@@ -162,9 +162,9 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
   if (loading) {
     return (
       <div className="max-w-5xl space-y-4">
-        <div className="animate-pulse bg-gray-200 rounded h-24" />
-        <div className="animate-pulse bg-gray-200 rounded h-24" />
-        <div className="animate-pulse bg-gray-200 rounded h-24" />
+        <div className="animate-pulse bg-line rounded h-24" />
+        <div className="animate-pulse bg-line rounded h-24" />
+        <div className="animate-pulse bg-line rounded h-24" />
       </div>
     );
   }
@@ -181,10 +181,10 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
   const averageMarginColor =
     data && data.summary.averageMarginPercent > 40
-      ? 'text-green-600'
+      ? 'text-pos'
       : data && data.summary.averageMarginPercent >= 20
-      ? 'text-yellow-600'
-      : 'text-red-600';
+      ? 'text-warn'
+      : 'text-neg';
 
   const allItems: MarginItem[] = [];
   if (data) {
@@ -220,7 +220,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
       )}
 
       {error && (
-        <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
           {error}
         </div>
       )}
@@ -269,7 +269,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                 {data.summary.worstItem?.name ?? '—'}
               </p>
               {data.summary.worstItem && (
-                <p className="text-sm text-red-600 font-medium">
+                <p className="text-sm text-neg font-medium">
                   {fmtPct(data.summary.worstItem.margin_percent)}
                 </p>
               )}
@@ -279,7 +279,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
               <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">Missing Costs</p>
               <p
                 className={`text-2xl font-bold mt-1 ${
-                  data.summary.missingCosts > 0 ? 'text-yellow-600' : 'text-ink'
+                  data.summary.missingCosts > 0 ? 'text-warn' : 'text-ink'
                 }`}
               >
                 {data.summary.missingCosts}
@@ -353,14 +353,14 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
           {data.missingCostItems.length > 0 && (
             <div className="bg-surface border border-line rounded overflow-hidden">
-              <div className="px-6 py-4 border-l-4 border-gray-300 flex items-start justify-between">
+              <div className="px-6 py-4 border-l-4 border-line flex items-start justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-ink">Missing Cost Items</h2>
                   <p className="text-sm text-ink-3 mt-0.5">
                     Add item costs to unlock profitability analytics.
                   </p>
                 </div>
-                <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-600">
+                <span className="text-xs font-medium px-2 py-1 rounded-full bg-navy-50 text-ink-2">
                   {data.missingCostItems.length} items
                 </span>
               </div>
@@ -378,7 +378,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                       <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
                       <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
                       <td className="px-4 py-3">
-                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-600">
+                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-navy-50 text-ink-2">
                           Cost Missing
                         </span>
                       </td>

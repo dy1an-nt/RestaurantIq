@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { useRestaurant } from './restaurant/RestaurantContext';
 import { useUnreadAlerts } from '../lib/useUnreadAlerts';
@@ -65,6 +66,15 @@ const Sidebar = () => {
   const { restaurant } = useRestaurant();
   const unread = useUnreadAlerts();
   const [devMode] = useDevMode();
+  const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+
+  // On phones the nav is a sideways row: keep the current page's link in view.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [pathname]);
 
   const source = restaurant?.pos_connected ? 'Square' : 'Not connected';
   const metaLine = [restaurant?.location, source].filter(Boolean).join(' · ');
@@ -72,20 +82,22 @@ const Sidebar = () => {
   const sections = devMode ? [...navSections, developerSection] : navSections;
 
   return (
-    <aside className="w-[248px] flex-shrink-0 bg-surface border-r border-line flex flex-col h-screen sticky top-0 z-10">
+    <aside className="w-full md:w-[248px] flex-shrink-0 bg-navy-900 text-white flex flex-col md:h-screen md:sticky md:top-0 z-10">
       {/* Brand */}
-      <div className="flex items-center gap-[11px] px-5 pt-5 pb-[18px]">
-        <Logo size={30} on="navy" />
-        <span className="text-[18px] font-extrabold tracking-[-0.03em] text-ink">
-          Restaurant<span className="text-navy-700">IQ</span>
-        </span>
+      <div className="flex items-center gap-[11px] px-5 pt-4 pb-2 md:pt-6 md:pb-[18px]">
+        <Logo size={26} on="dark" />
+        <span className="text-[17px] font-bold tracking-[-0.02em]">RestaurantIQ</span>
       </div>
 
-      {/* Nav */}
-      <nav aria-label="Primary" className="px-[14px] py-1.5 flex flex-col gap-1 flex-1 overflow-y-auto">
+      {/* A side column from md up; on phones, one row that scrolls sideways. */}
+      <nav
+        ref={navRef}
+        aria-label="Primary"
+        className="px-[14px] pt-1.5 pb-3 flex md:flex-col gap-1 md:flex-1 overflow-x-auto md:overflow-x-visible md:overflow-y-auto"
+      >
         {sections.map((section) => (
-          <div key={section.heading} className="flex flex-col gap-[3px]">
-            <div className="px-[6px] pt-2.5 pb-1 text-[11px] font-bold tracking-[0.09em] uppercase text-ink-3">
+          <div key={section.heading} className="flex md:flex-col gap-[3px]">
+            <div className="hidden md:block px-3 pt-3 pb-1 text-[12px] font-medium text-navy-200">
               {section.heading}
             </div>
             {section.items.map((item) => {
@@ -96,66 +108,66 @@ const Sidebar = () => {
                   to={item.path}
                   end={item.end}
                   className={({ isActive }) =>
-                    `group relative flex items-center gap-3 px-3 py-[9px] rounded-lg text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 ${
+                    `flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
                       isActive
                         ? 'bg-navy-700 text-white'
-                        : 'text-ink-2 hover:bg-navy-50 hover:text-ink'
+                        : 'text-navy-200 hover:bg-navy-800 hover:text-white'
                     }`
                   }
                 >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        name={item.icon}
-                        size={19}
-                        className={
-                          isActive ? 'text-white' : 'text-ink-3 group-hover:text-navy-600'
-                        }
-                      />
-                      <span>{item.label}</span>
-                      {showBadge && (
-                        <span
-                          aria-label={`${unread} unread`}
-                          className={`ml-auto inline-flex items-center justify-center min-w-[19px] h-[19px] px-[5px] rounded-[10px] text-[11px] font-bold ${
-                            isActive ? 'bg-white/[0.18] text-white' : 'bg-neg-bg text-neg'
-                          }`}
-                        >
-                          {unread}
-                        </span>
-                      )}
-                    </>
+                  <Icon name={item.icon} size={19} />
+                  <span>{item.label}</span>
+                  {showBadge && (
+                    <span
+                      aria-label={`${unread} unread`}
+                      className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-navy-900 text-[12px] font-semibold"
+                    >
+                      {unread}
+                    </span>
                   )}
                 </NavLink>
               );
             })}
           </div>
         ))}
+        {/* The account card below is hidden on phones, so Settings (which also
+            has Sign out) joins the nav row there. */}
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            `md:hidden px-3 py-2.5 rounded-[10px] text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
+              isActive ? 'bg-navy-700 text-white' : 'text-navy-200 hover:bg-navy-800 hover:text-white'
+            }`
+          }
+        >
+          Settings
+        </NavLink>
       </nav>
 
       {/* Footer */}
-      <div className="p-[14px] border-t border-line flex flex-col gap-1">
+      <div className="hidden md:flex p-[14px] flex-col gap-1">
         <NavLink
           to="/settings"
           aria-label="Settings and account"
-          className="flex items-center gap-[11px] px-[10px] py-[9px] rounded-[9px] border border-line hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
+          className="flex items-center gap-[11px] px-[10px] py-[9px] rounded-[10px] hover:bg-navy-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <span className="w-[30px] h-[30px] rounded-lg bg-navy-700 text-white text-xs font-extrabold flex items-center justify-center flex-shrink-0">
+          <span className="w-[30px] h-[30px] rounded-lg bg-navy-700 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
             {initials(restaurant?.name)}
           </span>
           <span className="min-w-0 leading-[1.25]">
-            <span className="block text-[13px] font-bold text-ink whitespace-nowrap truncate">
+            <span className="block text-[13px] font-medium text-white whitespace-nowrap truncate">
               {restaurant?.name ?? 'Your restaurant'}
             </span>
-            <span className="block text-[11.5px] text-ink-3 whitespace-nowrap truncate">
+            <span className="block text-[12px] text-navy-200 whitespace-nowrap truncate">
               {metaLine || '—'}
             </span>
           </span>
-          <Icon name="chevron" size={16} className="ml-auto text-ink-3 flex-shrink-0" />
+          <Icon name="chevron" size={16} className="ml-auto text-navy-200 flex-shrink-0" />
         </NavLink>
 
         <button
           onClick={() => signOut()}
-          className="flex items-center gap-3 px-3 py-[9px] rounded-lg text-[13.5px] font-semibold text-ink-3 hover:bg-canvas hover:text-ink-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
+          className="flex items-center gap-3 px-3 py-[9px] rounded-[10px] text-[13.5px] font-medium text-navy-200 hover:bg-navy-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Icon name="signout" size={18} />
           <span>Sign out</span>

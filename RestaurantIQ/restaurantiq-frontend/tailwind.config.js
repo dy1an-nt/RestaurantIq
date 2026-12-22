@@ -10,16 +10,20 @@ export default {
         navy: {
           50:  '#f1f5fa',
           100: '#e6edf5',
+          200: '#b4c3d6', // quiet text on the navy sidebar
           500: '#3d5d86',
           600: '#2b4a72',
           700: '#1e3a5f', // ← primary brand
           800: '#1b3147',
-          900: '#14283f',
+          900: '#14283f', // sidebar
         },
+        // The one warm accent. Small marks only (badge, alert dot, weekend
+        // bars): never a large fill, and never text on white (3:1 contrast).
+        accent: '#f26b21',
         ink: {
           DEFAULT: '#1f2733', // primary text
           2: '#4a5564',       // secondary text
-          3: '#76808f',       // muted / labels
+          3: '#667080',       // muted / labels
         },
         line: {
           DEFAULT: '#e4e7ec', // hairline border
@@ -30,11 +34,11 @@ export default {
         'canvas-warm': '#f7f6f3',
         // muted, professional data colors
         pos:  { DEFAULT: '#2f7a5b', bg: '#e9f1ec' }, // good / up
-        neg:  { DEFAULT: '#b25140', bg: '#f4eae7' }, // bad / down
-        warn: { DEFAULT: '#9a7320', bg: '#f6f0e1' }, // attention
+        neg:  { DEFAULT: '#a84837', bg: '#f4eae7' }, // bad / down
+        warn: { DEFAULT: '#8a6414', bg: '#f6f0e1' }, // attention
       },
       fontFamily: {
-        sans: ['"Hanken Grotesk"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
         DEFAULT: '10px', // cards
@@ -44,6 +48,7 @@ export default {
       boxShadow: {
         sm: '0 1px 2px rgba(20,40,63,.05)',
         DEFAULT: '0 1px 3px rgba(20,40,63,.07), 0 6px 16px rgba(20,40,63,.05)',
+        panel: '0 4px 20px -2px rgba(20,40,63,.05)', // dashboard panels
         // hero product shot
         shot: '0 2px 6px rgba(20,40,63,.06), 0 30px 70px -24px rgba(20,40,63,.34)',
       },

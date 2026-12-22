@@ -13,10 +13,10 @@ import { useRestaurant } from './RestaurantContext';
 const RequireRestaurant: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { restaurant, loading, loadFailed, refresh } = useRestaurant();
 
-  if (loading) return <div className="p-8 text-sm text-gray-500">Loading…</div>;
+  if (loading) return <div className="p-8 text-sm text-ink-3">Loading…</div>;
   if (loadFailed) {
     return (
-      <div className="p-8 text-sm text-gray-600" role="alert">
+      <div className="p-8 text-sm text-ink-2" role="alert">
         <p>We couldn't reach the server to load your restaurant. It may be starting up.</p>
         <button
           type="button"

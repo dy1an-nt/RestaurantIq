@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { apiJson } from '../lib/api';
 import { useRestaurant } from './restaurant/RestaurantContext';
 import EditMenuItemModal, { MenuItemPatch } from './EditMenuItemModal';
-import Icon, { IconName } from './Icons';
-import { formatCents } from '../lib/format';
+import Icon from './Icons';
+import { formatCents, formatDollars } from '../lib/format';
 
 interface MenuItem {
   id: string;
@@ -17,92 +17,100 @@ interface MenuItem {
   trend: 'up' | 'down' | 'flat';
 }
 
+/** Below this share of the price left after cost, an item is called out. */
+const LOW_MARGIN_PCT = 30;
+/** Low-margin items listed beside the table before it becomes a second table. */
+const MAX_LOW_MARGIN_NOTES = 2;
+
+/** Percent of the price left after cost, or null when it can't be worked out. */
+function marginPct(item: MenuItem): number | null {
+  if (item.cost_cents === null || item.price_cents <= 0) return null;
+  return Math.round((100 * (item.price_cents - item.cost_cents)) / item.price_cents);
+}
+
 const TrendBadge = ({ trend }: { trend: MenuItem['trend'] }) => {
-  const map: Record<MenuItem['trend'], { label: string; icon: IconName; cls: string }> = {
-    up: { label: 'Trending', icon: 'arrowUp', cls: 'bg-pos-bg text-pos' },
-    down: { label: 'Declining', icon: 'arrowDown', cls: 'bg-neg-bg text-neg' },
-    flat: { label: 'Stable', icon: 'flat', cls: 'bg-canvas text-ink-3' },
-  };
-  const { label, icon, cls } = map[trend];
+  if (trend === 'flat') return <span className="text-[13px] text-ink-3">Stable</span>;
+  const up = trend === 'up';
   return (
-    <span className={`inline-flex items-center gap-1 pl-[7px] pr-[9px] py-[3px] rounded-md text-xs font-bold ${cls}`}>
-      <Icon name={icon} size={14} strokeWidth={2} />
-      {label}
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[13px] font-medium ${up ? 'bg-pos-bg text-pos' : 'bg-neg-bg text-neg'}`}
+    >
+      <Icon name={up ? 'arrowUp' : 'arrowDown'} size={14} />
+      {up ? 'Trending' : 'Declining'}
     </span>
   );
 };
 
-const MissingCostChip = () => (
-  <span className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-md text-[11.5px] font-bold bg-warn-bg text-warn">
-    <Icon name="attention" size={13} strokeWidth={1.9} />
-    Add cost
-  </span>
-);
-
 interface RowProps {
   item: MenuItem;
-  accent?: 'pos' | 'neg';
   savedItemId: string | null;
   onEdit: (item: MenuItem) => void;
 }
 
-const ACCENT_HEX = { pos: '#2f7a5b', neg: '#b25140' } as const;
+const Row = ({ item, savedItemId, onEdit }: RowProps) => {
+  const margin = marginPct(item);
+  return (
+    <tr className="hover:bg-canvas transition-colors border-t border-line whitespace-nowrap">
+      <td className="px-3.5 py-3 font-medium text-ink">
+        {item.name}
+        {savedItemId === item.id && (
+          <span className="ml-2 px-1.5 py-0.5 rounded-md text-xs font-medium bg-pos-bg text-pos">Saved</span>
+        )}
+      </td>
+      <td className="px-3.5 py-3 text-ink-2">{item.category ?? '—'}</td>
+      <td className="px-3.5 py-3 text-right tnum">{formatCents(item.price_cents)}</td>
+      <td className="px-3.5 py-3 text-right tnum">
+        {item.cost_cents === null ? (
+          <button
+            type="button"
+            onClick={() => onEdit(item)}
+            aria-label={`Add cost for ${item.name}`}
+            className="py-1 font-medium text-navy-700 underline underline-offset-4 hover:text-navy-900"
+          >
+            Add cost
+          </button>
+        ) : (
+          formatCents(item.cost_cents)
+        )}
+      </td>
+      <td className="px-3.5 py-3 text-right tnum">{margin === null ? <span className="text-ink-3">—</span> : `${margin}%`}</td>
+      <td className="px-3.5 py-3 text-right tnum">{item.orders_30d.toLocaleString('en-US')}</td>
+      <td className="px-3.5 py-3 text-right font-medium text-ink tnum">{formatDollars(item.revenue_30d_cents)}</td>
+      <td className="px-3.5 py-3"><TrendBadge trend={item.trend} /></td>
+      <td className="pl-1 pr-3.5 py-3 text-right">
+        <button
+          type="button"
+          onClick={() => onEdit(item)}
+          aria-label={`Edit ${item.name}`}
+          className="px-2.5 py-1 rounded-md text-[13px] font-medium text-ink-2 hover:bg-navy-100 hover:text-navy-700 transition-colors"
+        >
+          Edit
+        </button>
+      </td>
+    </tr>
+  );
+};
 
-const Row = ({ item, accent, savedItemId, onEdit }: RowProps) => (
-  <tr className="group hover:bg-navy-50 transition-colors [&>td]:border-b [&>td]:border-line-2">
-    <td
-      className="px-[18px] py-[14px] text-sm"
-      style={accent ? { boxShadow: `inset 3px 0 0 ${ACCENT_HEX[accent]}` } : undefined}
-    >
-      <span className="font-bold text-ink">{item.name}</span>
-      {savedItemId === item.id && (
-        <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold bg-pos-bg text-pos">
-          Saved
-        </span>
-      )}
-    </td>
-    <td className="px-[18px] py-[14px] text-[13px] text-ink-3">{item.category ?? '—'}</td>
-    <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">{formatCents(item.price_cents)}</td>
-    <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">
-      {item.cost_cents === null ? <MissingCostChip /> : formatCents(item.cost_cents)}
-    </td>
-    <td className="px-[18px] py-[14px] text-sm text-right font-bold text-ink tnum">{formatCents(item.revenue_30d_cents)}</td>
-    <td className="px-[18px] py-[14px] text-sm text-right text-ink-2 tnum">{item.orders_30d.toLocaleString()}</td>
-    <td className="px-[18px] py-[14px]"><TrendBadge trend={item.trend} /></td>
-    <td className="px-[18px] py-[14px] text-right">
-      <button
-        onClick={() => onEdit(item)}
-        className="opacity-0 group-hover:opacity-100 focus:opacity-100 px-[13px] py-[5px] bg-surface border border-line text-[12.5px] font-bold text-ink-2 rounded-sm hover:bg-canvas hover:border-ink-3 transition-opacity"
-      >
-        Edit
-      </button>
-    </td>
-  </tr>
-);
+const COLUMNS = [
+  { h: 'Item', r: false },
+  { h: 'Category', r: false },
+  { h: 'Price', r: true },
+  { h: 'Cost', r: true },
+  { h: 'Margin', r: true },
+  { h: 'Orders', r: true },
+  { h: 'Sales', r: true },
+  { h: 'Trend', r: false },
+];
 
-const SectionHeader = ({
-  icon,
-  tone,
-  label,
-  colSpan,
-}: {
-  icon: IconName;
-  tone: 'pos' | 'neg';
-  label: string;
-  colSpan: number;
-}) => (
-  <tr>
-    <td colSpan={colSpan} className="px-[18px] pt-[18px] pb-[9px]">
-      <span className="inline-flex items-center gap-2 text-[11.5px] font-extrabold tracking-[0.07em] uppercase text-ink-2">
-        <Icon name={icon} size={15} strokeWidth={1.9} className={tone === 'pos' ? 'text-pos' : 'text-neg'} />
-        {label}
-      </span>
-    </td>
-  </tr>
+const NOTE_ACTION =
+  'mt-3 inline-flex items-center h-10 px-4 rounded-lg bg-navy-50 text-navy-700 text-[13px] font-medium hover:bg-navy-100 transition-colors';
+
+const Note = ({ children }: { children: React.ReactNode }) => (
+  <div className="bg-surface rounded-2xl shadow-panel p-5 text-sm text-ink">{children}</div>
 );
 
 const Shell = ({ children }: { children: React.ReactNode }) => (
-  <div className="bg-surface border border-line rounded shadow overflow-hidden">{children}</div>
+  <div className="bg-surface rounded-2xl shadow-panel overflow-hidden">{children}</div>
 );
 
 const MenuItemsTable = () => {
@@ -157,23 +165,23 @@ const MenuItemsTable = () => {
   };
 
   if (error) {
-    return <Shell><div className="px-[18px] py-8 text-sm text-neg">Failed to load menu items: {error}</div></Shell>;
+    return <Shell><div className="px-5 py-8 text-sm text-neg">Failed to load menu items: {error}</div></Shell>;
   }
   if (items === null) {
-    return <Shell><div className="px-[18px] py-8 text-sm text-ink-3">Loading menu items…</div></Shell>;
+    return <Shell><div className="px-5 py-8 text-sm text-ink-3">Loading menu items…</div></Shell>;
   }
   if (items.length === 0) {
     return (
       <Shell>
         <div className="p-12 text-center">
-          <p className="text-lg font-bold text-ink">No menu items yet</p>
+          <p className="text-lg font-semibold text-ink">No menu items yet</p>
           <p className="text-sm text-ink-3 mt-2">
             Connect your Square POS and sync your catalog to see menu performance data.
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               to="/integrations"
-              className="px-4 py-2 bg-navy-700 text-white text-sm font-bold rounded-[9px] hover:bg-navy-800 transition-colors"
+              className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-[10px] hover:bg-navy-800 transition-colors"
             >
               {restaurant?.pos_connected ? 'Run sync' : 'Connect Square'}
             </Link>
@@ -183,70 +191,75 @@ const MenuItemsTable = () => {
     );
   }
 
-  const missingCostCount = items.filter((i) => i.cost_cents === null).length;
-
   const sorted = [...items].sort((a, b) => b.revenue_30d_cents - a.revenue_30d_cents);
-  const topPerformers = sorted.slice(0, 4);
-  const middle = sorted.slice(4, 7);
-  const needsAttention = sorted.slice(7);
-
-  const colSpan = 8;
+  const missingCost = sorted.filter((i) => i.cost_cents === null);
+  const lowMargin = sorted
+    .flatMap((item) => {
+      const margin = marginPct(item);
+      return margin !== null && margin < LOW_MARGIN_PCT ? [{ item, margin }] : [];
+    })
+    .sort((a, b) => a.margin - b.margin)
+    .slice(0, MAX_LOW_MARGIN_NOTES);
+  const hasNotes = missingCost.length > 0 || lowMargin.length > 0;
 
   return (
     <>
-      {missingCostCount > 0 && (
-        <div className="mb-[18px] flex items-center gap-[10px] rounded-sm bg-warn-bg text-warn border border-[#ecdfc0] px-[15px] py-[11px] text-[13px]">
-          <Icon name="attention" size={17} strokeWidth={1.8} className="flex-shrink-0" />
-          <span>
-            <b className="font-bold">
-              {missingCostCount} {missingCostCount === 1 ? 'item' : 'items'} missing cost data
-            </b>{' '}
-            — add costs to unlock full margin analysis.
-          </span>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className={`min-w-0 ${hasNotes ? 'xl:col-span-9' : 'xl:col-span-12'}`}>
+          <Shell>
+            <h2 className="px-3.5 py-5 text-base font-semibold text-ink">Menu items</h2>
+            <div className="relative overflow-x-auto">
+              <table className="w-full text-left text-sm text-ink-2 border-collapse">
+                <thead>
+                  <tr className="bg-navy-50 border-t border-line">
+                    {COLUMNS.map((c) => (
+                      <th
+                        key={c.h}
+                        scope="col"
+                        className={`px-3.5 py-3 text-[13px] font-medium text-ink-2 whitespace-nowrap ${c.r ? 'text-right' : 'text-left'}`}
+                      >
+                        {c.h}
+                      </th>
+                    ))}
+                    <th scope="col"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((item) => (
+                    <Row key={item.id} item={item} savedItemId={savedItemId} onEdit={setEditingItem} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Shell>
         </div>
-      )}
-      <Shell>
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-canvas border-b border-line">
-              {[
-                { h: 'Item', r: false },
-                { h: 'Category', r: false },
-                { h: 'Price', r: true },
-                { h: 'Cost', r: true },
-                { h: '30-Day Revenue', r: true },
-                { h: 'Orders', r: true },
-                { h: 'Trend', r: false },
-                { h: '', r: true },
-              ].map((c, i) => (
-                <th
-                  key={i}
-                  className={`px-[18px] py-[13px] text-[11px] font-bold uppercase tracking-[0.06em] text-ink-3 ${c.r ? 'text-right' : 'text-left'}`}
-                >
-                  {c.h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {topPerformers.length > 0 && (
-              <SectionHeader icon="star" tone="pos" label="Top Performers" colSpan={colSpan} />
+
+        {hasNotes && (
+          <aside aria-labelledby="menu-notes" className="xl:col-span-3 flex flex-col gap-4">
+            <h2 id="menu-notes" className="text-[15px] font-semibold text-ink">Needs attention</h2>
+            {missingCost.length > 0 && (
+              <Note>
+                <p>
+                  {missingCost.length === 1
+                    ? `${missingCost[0].name} has no cost set`
+                    : `${missingCost.length} items have no cost set, starting with ${missingCost[0].name}`}
+                </p>
+                <button type="button" onClick={() => setEditingItem(missingCost[0])} className={NOTE_ACTION}>
+                  Add cost
+                </button>
+              </Note>
             )}
-            {topPerformers.map((item) => (
-              <Row key={item.id} item={item} accent="pos" savedItemId={savedItemId} onEdit={setEditingItem} />
+            {lowMargin.map(({ item, margin }) => (
+              <Note key={item.id}>
+                <p>
+                  {margin > 0 ? `${item.name} keeps only ${margin}% after cost` : `${item.name} makes no money after cost`}
+                </p>
+                <Link to="/margins" className={NOTE_ACTION}>See margins</Link>
+              </Note>
             ))}
-            {middle.map((item) => (
-              <Row key={item.id} item={item} savedItemId={savedItemId} onEdit={setEditingItem} />
-            ))}
-            {needsAttention.length > 0 && (
-              <SectionHeader icon="attention" tone="neg" label="Needs Attention" colSpan={colSpan} />
-            )}
-            {needsAttention.map((item) => (
-              <Row key={item.id} item={item} accent="neg" savedItemId={savedItemId} onEdit={setEditingItem} />
-            ))}
-          </tbody>
-        </table>
-      </Shell>
+          </aside>
+        )}
+      </div>
 
       {editingItem && restaurant && (
         <EditMenuItemModal

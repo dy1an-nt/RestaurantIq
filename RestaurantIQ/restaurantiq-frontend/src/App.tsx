@@ -27,7 +27,7 @@ import { useAuth } from './components/auth/AuthContext';
 const AppLayout = ({ children }: { children: React.ReactNode }) => (
   <ProtectedRoute>
     <RequireRestaurant>
-      <div className="flex min-h-screen bg-canvas text-ink">
+      <div className="flex flex-col md:flex-row min-h-screen bg-canvas text-ink">
         {/* Skip link: first focusable element, hidden until focused, so keyboard
             users can jump past the nav straight to page content. */}
         <a
@@ -39,7 +39,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <Topbar />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto px-[30px] pt-7 pb-10 focus:outline-none">
+          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto px-4 pt-5 pb-8 md:px-8 md:pt-8 md:pb-10 focus:outline-none">
             <AlertsBanner />
             {children}
           </main>
@@ -51,7 +51,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
 
 const SmartHome = () => {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-sm text-gray-500">Loading…</div>;
+  if (loading) return <div className="p-8 text-sm text-ink-3">Loading…</div>;
   if (!user) return <Landing />;
   return <AppLayout><Dashboard /></AppLayout>;
 };

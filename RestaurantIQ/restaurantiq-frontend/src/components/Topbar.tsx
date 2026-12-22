@@ -5,7 +5,6 @@ import Icon from './Icons';
 
 /** Maps the active route to a topbar breadcrumb. */
 const ROUTE_META: Record<string, { crumb: string; title: string }> = {
-  '/': { crumb: 'Dashboard', title: 'Menu Performance' },
   '/analytics': { crumb: 'Analytics', title: 'Analytics' },
   '/margins': { crumb: 'Margins', title: 'Margins' },
   '/ai': { crumb: 'AI Assistant', title: 'AI Assistant' },
@@ -31,10 +30,12 @@ const Topbar = () => {
   const unread = useUnreadAlerts();
 
   const meta = ROUTE_META[location.pathname] ?? { crumb: 'Dashboard', title: '' };
-  const isDashboard = location.pathname === '/';
+
+  // The dashboard carries its own header (title, window, Run sync).
+  if (location.pathname === '/') return null;
 
   return (
-    <header className="h-16 flex-shrink-0 bg-surface border-b border-line flex items-center gap-[14px] px-[26px]">
+    <header className="h-16 flex-shrink-0 bg-surface border-b border-line flex items-center gap-[14px] px-4 md:px-8">
       {/* Breadcrumb */}
       <div className="text-[13.5px] font-semibold text-ink-3 whitespace-nowrap">
         <b className="text-ink font-bold">{meta.crumb}</b>
@@ -53,27 +54,16 @@ const Topbar = () => {
         <span>Last 30 days</span>
       </div>
 
-      {/* Primary action */}
-      {isDashboard ? (
-        <Link
-          to="/integrations"
-          className="flex items-center gap-2 h-[38px] px-4 rounded-[9px] bg-navy-700 text-white text-[13.5px] font-bold hover:bg-navy-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
-        >
-          <Icon name="sync" size={17} />
-          Run sync
-        </Link>
-      ) : (
-        <Link
-          to="/alerts"
-          className="relative w-[38px] h-[38px] rounded-[9px] border border-line bg-surface flex items-center justify-center text-ink-2 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
-          aria-label={unread > 0 ? `Alerts, ${unread} unread` : 'Alerts'}
-        >
-          <Icon name="bell" size={18} />
-          {unread > 0 && (
-            <span className="absolute top-2 right-[9px] w-1.5 h-1.5 rounded-full bg-neg" />
-          )}
-        </Link>
-      )}
+      <Link
+        to="/alerts"
+        className="relative w-[38px] h-[38px] rounded-[9px] border border-line bg-surface flex items-center justify-center text-ink-2 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
+        aria-label={unread > 0 ? `Alerts, ${unread} unread` : 'Alerts'}
+      >
+        <Icon name="bell" size={18} />
+        {unread > 0 && (
+          <span className="absolute top-2 right-[9px] w-1.5 h-1.5 rounded-full bg-neg" />
+        )}
+      </Link>
 
       {/* Avatar → Settings */}
       <Link

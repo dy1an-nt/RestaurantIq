@@ -78,7 +78,7 @@ const Settings = () => {
             aria-label="Show developer tools"
             onClick={() => setDevMode(!devMode)}
             className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2 ${
-              devMode ? 'bg-navy-700' : 'bg-gray-300'
+              devMode ? 'bg-navy-700' : 'bg-navy-200'
             }`}
           >
             <span

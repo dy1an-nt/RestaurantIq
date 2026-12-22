@@ -125,11 +125,11 @@ export default function Chat() {
   return (
     <div className="flex h-[calc(100vh-120px)] gap-4">
       {/* Sidebar */}
-      <div className="w-64 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <div className="p-3 border-b border-gray-100">
+      <div className="w-64 flex-shrink-0 flex flex-col bg-white rounded-xl border border-line overflow-hidden">
+        <div className="p-3 border-b border-line-2">
           <button
             onClick={handleNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-navy-700 text-white text-sm font-semibold hover:bg-navy-800 transition-colors"
           >
             <Icon name="chat" size={15} />
             New Chat
@@ -139,11 +139,11 @@ export default function Chat() {
           {loadingConvs ? (
             <div className="p-4 space-y-2">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-10 bg-gray-100 rounded-lg animate-pulse" />
+                <div key={i} className="h-10 bg-navy-50 rounded-lg animate-pulse" />
               ))}
             </div>
           ) : conversations.length === 0 ? (
-            <p className="p-4 text-xs text-gray-400 text-center">
+            <p className="p-4 text-xs text-ink-3 text-center">
               No conversations yet — start a new chat
             </p>
           ) : (
@@ -153,16 +153,16 @@ export default function Chat() {
                   <button
                     onClick={() => selectConversation(conv.id)}
                     className={`group w-full flex items-start gap-2 px-3 py-2 rounded-lg text-left transition-colors ${
-                      activeId === conv.id ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-gray-50 text-gray-700'
+                      activeId === conv.id ? 'bg-navy-50 text-navy-700' : 'hover:bg-canvas text-ink-2'
                     }`}
                   >
                     <span className="flex-1 min-w-0">
                       <span className="block text-xs font-medium truncate">{conv.title}</span>
-                      <span className="block text-[11px] text-gray-400 mt-0.5">{relativeTime(conv.updated_at)}</span>
+                      <span className="block text-[11px] text-ink-3 mt-0.5">{relativeTime(conv.updated_at)}</span>
                     </span>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleDelete(conv.id); }}
-                      className="opacity-0 group-hover:opacity-100 mt-0.5 text-gray-300 hover:text-red-400 transition-all flex-shrink-0"
+                      className="opacity-0 group-hover:opacity-100 mt-0.5 text-navy-200 hover:text-neg transition-all flex-shrink-0"
                       aria-label="Delete"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -178,16 +178,16 @@ export default function Chat() {
       </div>
 
       {/* Main area */}
-      <div className="flex-1 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col bg-white rounded-xl border border-line overflow-hidden min-w-0">
         {!activeId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-            <Icon name="chat" size={40} className="text-gray-200 mb-3" />
-            <p className="text-sm text-gray-500 font-medium">Select a conversation or start a new one</p>
+            <Icon name="chat" size={40} className="text-navy-200 mb-3" />
+            <p className="text-sm text-ink-3 font-medium">Select a conversation or start a new one</p>
           </div>
         ) : (
           <>
             {/* Header */}
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-line-2">
               {editingTitle === activeId ? (
                 <input
                   autoFocus
@@ -195,13 +195,13 @@ export default function Chat() {
                   onChange={(e) => setTitleInput(e.target.value)}
                   onBlur={() => saveTitle(activeId)}
                   onKeyDown={(e) => { if (e.key === 'Enter') saveTitle(activeId); if (e.key === 'Escape') setEditingTitle(null); }}
-                  className="flex-1 text-sm font-semibold border-b border-indigo-400 focus:outline-none bg-transparent"
+                  className="flex-1 text-sm font-semibold border-b border-navy-500 focus:outline-none bg-transparent"
                   maxLength={120}
                 />
               ) : (
                 <button
                   onClick={() => { setEditingTitle(activeId); setTitleInput(activeConv?.title ?? ''); }}
-                  className="flex-1 text-left text-sm font-semibold text-gray-800 truncate hover:text-indigo-600 transition-colors"
+                  className="flex-1 text-left text-sm font-semibold text-ink truncate hover:text-navy-700 transition-colors"
                 >
                   {activeConv?.title ?? 'Conversation'}
                 </button>
@@ -211,12 +211,12 @@ export default function Chat() {
             <DailyCapBanner />
 
             {error && (
-              <div className="mx-4 mt-2 px-3 py-2 rounded-lg bg-red-50 text-xs text-red-600">{error}</div>
+              <div className="mx-4 mt-2 px-3 py-2 rounded-lg bg-neg-bg text-xs text-neg">{error}</div>
             )}
 
             {loadingMsgs ? (
               <div className="flex-1 flex items-center justify-center">
-                <p className="text-sm text-gray-400">Loading…</p>
+                <p className="text-sm text-ink-3">Loading…</p>
               </div>
             ) : (
               <MessageThread messages={messages} isLoading={sending} />

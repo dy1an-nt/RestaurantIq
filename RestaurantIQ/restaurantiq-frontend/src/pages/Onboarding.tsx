@@ -158,7 +158,7 @@ const Onboarding = () => {
           {step === 0 && (
             <form onSubmit={handleCreateRestaurant} className="space-y-5">
               {step1Error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
+                <div className="bg-neg-bg border border-neg/30 text-neg px-4 py-3 rounded-md text-sm">
                   {step1Error}
                 </div>
               )}
@@ -205,7 +205,7 @@ const Onboarding = () => {
           {step === 1 && (
             <form onSubmit={handleConnectSquare} className="space-y-5">
               {step2Error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
+                <div className="bg-neg-bg border border-neg/30 text-neg px-4 py-3 rounded-md text-sm">
                   {step2Error}
                 </div>
               )}
@@ -281,13 +281,13 @@ const Onboarding = () => {
                 Syncing pulls your Square catalog and the last 30 days of orders so RestaurantIQ can start surfacing analytics and insights.
               </p>
               {syncError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
+                <div className="bg-neg-bg border border-neg/30 text-neg px-4 py-3 rounded-md text-sm">
                   {syncError}
                 </div>
               )}
               {syncSuccess ? (
                 <div className="space-y-4">
-                  <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-md text-sm">
+                  <div className="bg-pos-bg border border-pos/30 text-pos px-4 py-3 rounded-md text-sm">
                     Synced {syncSuccess.catalogCount} menu items and {syncSuccess.orderCount} orders.
                   </div>
                   <button

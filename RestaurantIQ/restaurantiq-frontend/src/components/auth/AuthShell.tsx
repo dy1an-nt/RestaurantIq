@@ -24,7 +24,7 @@ const AuthShell = ({ mode, hideTabs = false, children }: AuthShellProps) => {
         <span className="absolute -right-[60px] -bottom-[60px] w-[220px] h-[220px] rounded-full border border-white/[0.08]" />
 
         <Link to="/" className="flex items-center gap-[11px] hover:opacity-80 transition-opacity">
-          <Logo size={32} on="light" />
+          <Logo size={28} on="dark" />
           <span className="text-[19px] font-extrabold tracking-[-0.03em]">RestaurantIQ</span>
         </Link>
 

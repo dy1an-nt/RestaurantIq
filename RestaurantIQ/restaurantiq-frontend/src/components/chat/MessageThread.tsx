@@ -16,7 +16,7 @@ export default function MessageThread({ messages, isLoading }: Props) {
   if (messages.length === 0 && !isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center px-8 text-center">
-        <p className="text-sm text-gray-400 max-w-xs">
+        <p className="text-sm text-ink-3 max-w-xs">
           Ask anything about your restaurant — revenue, top items, trends, what to cut.
         </p>
       </div>
@@ -33,15 +33,15 @@ export default function MessageThread({ messages, isLoading }: Props) {
           <div
             className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap ${
               msg.role === 'user'
-                ? 'bg-indigo-600 text-white rounded-br-sm'
-                : 'bg-white border border-gray-200 text-gray-800 rounded-bl-sm shadow-sm'
+                ? 'bg-navy-700 text-white rounded-br-sm'
+                : 'bg-white border border-line text-ink rounded-bl-sm shadow-sm'
             }`}
           >
             {msg.content}
           </div>
           {msg.role === 'assistant' &&
             (msg.context_meta.summaries_count || msg.context_meta.menu_items_count) ? (
-            <p className="mt-1 text-[11px] text-gray-400 px-1">
+            <p className="mt-1 text-[11px] text-ink-3 px-1">
               Based on:{' '}
               {[
                 msg.context_meta.summaries_count
@@ -59,12 +59,12 @@ export default function MessageThread({ messages, isLoading }: Props) {
       ))}
       {isLoading && (
         <div className="flex items-start">
-          <div className="bg-white border border-gray-200 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
+          <div className="bg-white border border-line rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
             <div className="flex gap-1 items-center h-4">
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
-                  className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                  className="w-1.5 h-1.5 bg-navy-200 rounded-full animate-bounce"
                   style={{ animationDelay: `${i * 150}ms` }}
                 />
               ))}

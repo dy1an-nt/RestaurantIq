@@ -423,9 +423,9 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
   if (loading) {
     return (
       <div className="max-w-5xl space-y-4">
-        <div className="animate-pulse bg-gray-200 rounded h-28" />
-        <div className="animate-pulse bg-gray-200 rounded h-28" />
-        <div className="animate-pulse bg-gray-200 rounded h-64" />
+        <div className="animate-pulse bg-line rounded h-28" />
+        <div className="animate-pulse bg-line rounded h-28" />
+        <div className="animate-pulse bg-line rounded h-64" />
       </div>
     );
   }
@@ -646,7 +646,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
                 Add item costs to include these in channel margin analysis.
               </p>
             </div>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-navy-50 text-ink-2">
               {missingCostItems.length} items
             </span>
           </div>

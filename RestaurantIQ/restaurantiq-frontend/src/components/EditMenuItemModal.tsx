@@ -156,7 +156,7 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
   return (
     /* Backdrop */
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/40"
       onClick={handleBackdropClick}
     >
       {/* Dialog */}
@@ -167,13 +167,13 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
         className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="edit-item-title" className="text-lg font-semibold text-gray-900">
+        <h2 id="edit-item-title" className="text-lg font-semibold text-ink">
           Edit Menu Item
         </h2>
 
         {/* Name */}
         <div>
-          <label htmlFor="edit-name" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="edit-name" className="block text-sm font-medium text-ink-2">
             Name
           </label>
           <input
@@ -183,14 +183,14 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
             value={name}
             disabled={saving}
             onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
+            className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
           />
-          {nameError && <p className="mt-1 text-xs text-red-600">{nameError}</p>}
+          {nameError && <p className="mt-1 text-xs text-neg">{nameError}</p>}
         </div>
 
         {/* Category */}
         <div>
-          <label htmlFor="edit-category" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="edit-category" className="block text-sm font-medium text-ink-2">
             Category
           </label>
           <input
@@ -200,25 +200,25 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
             disabled={saving}
             onChange={(e) => setCategory(e.target.value)}
             placeholder="e.g. Appetizers"
-            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
+            className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
           />
         </div>
 
         {/* Price (read-only — shown for context while entering cost) */}
         <div>
-          <label className="block text-sm font-medium text-gray-700">Price</label>
-          <p className="mt-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700">
+          <label className="block text-sm font-medium text-ink-2">Price</label>
+          <p className="mt-1 px-3 py-2 bg-canvas border border-line rounded-md text-sm text-ink-2">
             {formatCents(item.price_cents)}
           </p>
         </div>
 
         {/* Cost */}
         <div>
-          <label htmlFor="edit-cost" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="edit-cost" className="block text-sm font-medium text-ink-2">
             Cost
           </label>
           <div className="mt-1 relative">
-            <span className="absolute inset-y-0 left-3 flex items-center text-sm text-gray-500 pointer-events-none">
+            <span className="absolute inset-y-0 left-3 flex items-center text-sm text-ink-3 pointer-events-none">
               $
             </span>
             <input
@@ -229,16 +229,16 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
               disabled={saving}
               onChange={(e) => setCostInput(e.target.value)}
               placeholder="0.00"
-              className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
+              className="block w-full pl-7 pr-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
             />
           </div>
-          <p className="mt-1 text-xs text-gray-500">Leave blank to mark cost as unknown.</p>
-          {costError && <p className="mt-1 text-xs text-red-600">{costError}</p>}
+          <p className="mt-1 text-xs text-ink-3">Leave blank to mark cost as unknown.</p>
+          {costError && <p className="mt-1 text-xs text-neg">{costError}</p>}
         </div>
 
         {/* Server error */}
         {serverError && (
-          <div className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-md bg-neg-bg border border-neg/30 px-3 py-2 text-sm text-neg">
             {serverError}
           </div>
         )}
@@ -249,7 +249,7 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="px-4 py-2 bg-white border border-gray-300 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="px-4 py-2 bg-white border border-line text-sm font-medium rounded-md text-ink-2 hover:bg-canvas disabled:opacity-50"
           >
             Cancel
           </button>
