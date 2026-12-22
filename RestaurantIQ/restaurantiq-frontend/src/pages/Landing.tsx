@@ -51,7 +51,7 @@ const TopNav = () => (
   <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-line">
     <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-10 flex items-center h-[68px] gap-4">
       <Link to="/" className="flex items-center gap-[11px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 rounded-md">
-        <Logo size={28} on="navy" />
+        <Logo size={26} on="light" />
         <Wordmark />
       </Link>
       <div className="hidden md:flex items-center gap-1 ml-5">
@@ -300,7 +300,7 @@ const Footer = () => (
     <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-10 grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr] gap-8">
       <div className="max-w-[32ch]">
         <div className="flex items-center gap-[11px] text-white mb-4">
-          <Logo size={28} on="light" /> <Wordmark footer />
+          <Logo size={26} on="dark" /> <Wordmark footer />
         </div>
         <p className="text-[14.5px] leading-[1.6]">
           Restaurant analytics for weekly menu decisions: what sells, what slips,

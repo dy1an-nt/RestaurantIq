@@ -38,9 +38,9 @@ function relativeTime(iso: string): string {
 // ─── Severity border ───────────────────────────────────────────────────────────
 
 const SEVERITY_BORDER: Record<Alert['severity'], string> = {
-  info: 'border-l-4 border-blue-400',
-  warning: 'border-l-4 border-amber-400',
-  critical: 'border-l-4 border-red-500',
+  info: 'border-l-4 border-l-navy-200',
+  warning: 'border-l-4 border-l-warn',
+  critical: 'border-l-4 border-l-neg',
 };
 
 // ─── Type badge ────────────────────────────────────────────────────────────────
@@ -51,24 +51,24 @@ interface TypeBadgeStyle {
 }
 
 const TYPE_BADGE: Record<Alert['type'], TypeBadgeStyle> = {
-  no_sales: { classes: 'bg-red-100 text-red-700', label: 'No Sales' },
-  trending_down: { classes: 'bg-amber-100 text-amber-700', label: 'Trending Down' },
-  new_top_performer: { classes: 'bg-green-100 text-green-700', label: 'New Top Performer' },
-  unusual_spike: { classes: 'bg-purple-100 text-purple-700', label: 'Unusual Spike' },
-  traffic_drop: { classes: 'bg-orange-100 text-orange-700', label: 'Traffic Drop' },
+  no_sales: { classes: 'bg-neg-bg text-neg', label: 'No Sales' },
+  trending_down: { classes: 'bg-warn-bg text-warn', label: 'Trending Down' },
+  new_top_performer: { classes: 'bg-pos-bg text-pos', label: 'New Top Performer' },
+  unusual_spike: { classes: 'bg-navy-100 text-navy-700', label: 'Unusual Spike' },
+  traffic_drop: { classes: 'bg-warn-bg text-warn', label: 'Traffic Drop' },
 };
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
 const SkeletonRow = () => (
-  <div className="bg-white rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-gray-200 p-4 space-y-2 animate-pulse">
+  <div className="bg-white rounded-xl shadow-sm border border-line-2 border-l-4 border-l-line p-4 space-y-2 animate-pulse">
     <div className="flex items-center justify-between">
-      <div className="h-4 w-32 bg-gray-200 rounded" />
-      <div className="h-4 w-16 bg-gray-200 rounded" />
+      <div className="h-4 w-32 bg-line rounded" />
+      <div className="h-4 w-16 bg-line rounded" />
     </div>
-    <div className="h-5 w-2/3 bg-gray-200 rounded" />
-    <div className="h-4 w-full bg-gray-200 rounded" />
-    <div className="h-4 w-5/6 bg-gray-200 rounded" />
+    <div className="h-5 w-2/3 bg-line rounded" />
+    <div className="h-4 w-full bg-line rounded" />
+    <div className="h-4 w-5/6 bg-line rounded" />
   </div>
 );
 
@@ -80,11 +80,11 @@ interface AlertCardProps {
 const AlertCard = ({ alert, onMarkRead }: AlertCardProps) => {
   const badge = TYPE_BADGE[alert.type];
   const borderClass = SEVERITY_BORDER[alert.severity];
-  const bgClass = alert.is_read ? 'bg-white' : 'bg-amber-50/40';
+  const bgClass = alert.is_read ? 'bg-white' : 'bg-navy-50';
 
   return (
     <div
-      className={`${bgClass} rounded-xl shadow-sm border border-gray-100 ${borderClass} p-4 space-y-2`}
+      className={`${bgClass} rounded-xl shadow-sm border border-line-2 ${borderClass} p-4 space-y-2`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -93,19 +93,19 @@ const AlertCard = ({ alert, onMarkRead }: AlertCardProps) => {
           >
             {badge.label}
           </span>
-          <span className="text-xs text-gray-400">{relativeTime(alert.created_at)}</span>
+          <span className="text-xs text-ink-3">{relativeTime(alert.created_at)}</span>
         </div>
         {!alert.is_read && (
           <button
             onClick={() => onMarkRead(alert.id)}
-            className="px-2.5 py-1 bg-white border border-gray-200 text-gray-600 text-xs font-medium rounded-md hover:bg-gray-50 transition-colors flex-shrink-0"
+            className="px-2.5 py-1 bg-white border border-line text-ink-2 text-xs font-medium rounded-md hover:bg-canvas transition-colors flex-shrink-0"
           >
             Mark read
           </button>
         )}
       </div>
-      <p className="text-sm font-semibold text-gray-900">{alert.title}</p>
-      <p className="text-sm text-gray-500 leading-relaxed">{alert.message}</p>
+      <p className="text-sm font-semibold text-ink">{alert.title}</p>
+      <p className="text-sm text-ink-3 leading-relaxed">{alert.message}</p>
     </div>
   );
 };
@@ -218,8 +218,8 @@ const AlertsPage = () => {
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Alerts</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-ink">Alerts</h1>
+          <p className="text-sm text-ink-3 mt-1">
             {restaurant ? `${restaurant.name} · ` : ''}Menu performance notifications
           </p>
         </div>
@@ -227,7 +227,7 @@ const AlertsPage = () => {
           <button
             onClick={handleMarkAllRead}
             disabled={isMarkingAll}
-            className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors disabled:opacity-50"
+            className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors disabled:opacity-50"
           >
             {isMarkingAll ? 'Marking…' : 'Mark all read'}
           </button>
@@ -236,11 +236,11 @@ const AlertsPage = () => {
 
       {/* Inline error banner for mutation failures */}
       {errorMsg && (
-        <div className="flex items-center justify-between bg-red-50 border border-red-200 px-4 py-3 rounded-lg">
-          <p className="text-sm text-red-700">{errorMsg}</p>
+        <div className="flex items-center justify-between bg-neg-bg border border-neg/30 px-4 py-3 rounded-lg">
+          <p className="text-sm text-neg">{errorMsg}</p>
           <button
             onClick={() => setErrorMsg(null)}
-            className="text-red-500 hover:text-red-700 text-xs ml-4"
+            className="text-neg hover:text-ink text-xs ml-4"
           >
             Dismiss
           </button>
@@ -259,15 +259,15 @@ const AlertsPage = () => {
       {/* Error state */}
       {pageState.status === 'error' && (
         <div className="bg-white rounded-xl shadow p-8 text-center space-y-2">
-          <p className="text-sm font-medium text-red-600">{pageState.message}</p>
+          <p className="text-sm font-medium text-neg">{pageState.message}</p>
         </div>
       )}
 
       {/* Empty state */}
       {pageState.status === 'empty' && (
         <div className="bg-white rounded-xl shadow p-8 text-center space-y-2">
-          <p className="text-base font-semibold text-gray-700">No alerts</p>
-          <p className="text-sm text-gray-400">
+          <p className="text-base font-semibold text-ink-2">No alerts</p>
+          <p className="text-sm text-ink-3">
             You are all caught up. Alerts will appear here when your menu data has something worth
             flagging.
           </p>

@@ -97,17 +97,17 @@ const jobStatusTone = (status: string): 'green' | 'gray' | 'yellow' | 'red' => {
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="bg-white rounded-xl shadow p-6 space-y-4">
-    <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+    <h2 className="text-lg font-semibold text-ink">{title}</h2>
     {children}
   </div>
 );
 
 const Pill = ({ tone, children }: { tone: 'green' | 'gray' | 'yellow' | 'red'; children: React.ReactNode }) => {
   const tones = {
-    green: 'bg-green-100 text-green-700',
-    gray: 'bg-gray-100 text-gray-600',
-    yellow: 'bg-yellow-100 text-yellow-700',
-    red: 'bg-red-100 text-red-700',
+    green: 'bg-pos-bg text-pos',
+    gray: 'bg-navy-50 text-ink-2',
+    yellow: 'bg-warn-bg text-warn',
+    red: 'bg-neg-bg text-neg',
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${tones[tone]}`}>
@@ -117,9 +117,9 @@ const Pill = ({ tone, children }: { tone: 'green' | 'gray' | 'yellow' | 'red'; c
 };
 
 const StatTile = ({ label, value }: { label: string; value: string | number }) => (
-  <div className="bg-gray-50 rounded-lg p-4 space-y-1">
-    <div className="text-xs text-gray-500 font-medium uppercase tracking-wide">{label}</div>
-    <div className="text-2xl font-bold text-gray-900">{value}</div>
+  <div className="bg-canvas rounded-lg p-4 space-y-1">
+    <div className="text-xs text-ink-3 font-medium uppercase tracking-wide">{label}</div>
+    <div className="text-2xl font-bold text-ink">{value}</div>
   </div>
 );
 
@@ -129,37 +129,37 @@ const SchedulerSection = ({ scheduler }: { scheduler: SchedulerInfo }) => (
   <Card title="Scheduler Health">
     <div className="space-y-3 text-sm">
       <div className="flex items-center gap-3">
-        <span className="text-gray-600 w-40 flex-shrink-0">Leader status</span>
+        <span className="text-ink-2 w-40 flex-shrink-0">Leader status</span>
         <Pill tone={scheduler.is_leader ? 'green' : 'gray'}>
           {scheduler.is_leader ? 'Leader' : 'Standby'}
         </Pill>
         {scheduler.leader_instance_id && (
-          <span className="text-gray-400 text-xs font-mono truncate" title={scheduler.leader_instance_id}>
+          <span className="text-ink-3 text-xs font-mono truncate" title={scheduler.leader_instance_id}>
             {scheduler.leader_instance_id}
           </span>
         )}
       </div>
       {scheduler.leader_acquired_at && (
         <div className="flex items-center gap-3">
-          <span className="text-gray-600 w-40 flex-shrink-0">Leader since</span>
-          <span className="text-gray-700" title={scheduler.leader_acquired_at}>
+          <span className="text-ink-2 w-40 flex-shrink-0">Leader since</span>
+          <span className="text-ink-2" title={scheduler.leader_acquired_at}>
             {relativeTime(scheduler.leader_acquired_at)}
           </span>
         </div>
       )}
       <div className="flex items-center gap-3">
-        <span className="text-gray-600 w-40 flex-shrink-0">Last scheduler tick</span>
-        <span className="text-gray-700" title={scheduler.last_tick_at ?? undefined}>
+        <span className="text-ink-2 w-40 flex-shrink-0">Last scheduler tick</span>
+        <span className="text-ink-2" title={scheduler.last_tick_at ?? undefined}>
           {relativeTime(scheduler.last_tick_at)}
         </span>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-gray-600 w-40 flex-shrink-0">Jobs (last tick)</span>
-        <span className="text-gray-700">{scheduler.last_tick_jobs_processed}</span>
+        <span className="text-ink-2 w-40 flex-shrink-0">Jobs (last tick)</span>
+        <span className="text-ink-2">{scheduler.last_tick_jobs_processed}</span>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-gray-600 w-40 flex-shrink-0">Pending retries</span>
-        <span className={scheduler.pending_retries > 0 ? 'text-yellow-700 font-semibold' : 'text-gray-700'}>
+        <span className="text-ink-2 w-40 flex-shrink-0">Pending retries</span>
+        <span className={scheduler.pending_retries > 0 ? 'text-warn font-semibold' : 'text-ink-2'}>
           {scheduler.pending_retries}
         </span>
       </div>
@@ -178,16 +178,16 @@ const MetricsSection = ({ metrics }: { metrics: MetricsSummary }) => (
       <StatTile label="Active syncs" value={metrics.active_sync_count} />
       <StatTile label="Total retries" value={metrics.retry_count} />
     </div>
-    <div className="border-t border-gray-100 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-      <div className="flex justify-between text-gray-600">
+    <div className="border-t border-line-2 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+      <div className="flex justify-between text-ink-2">
         <span>Last successful sync</span>
-        <span className="text-gray-800" title={metrics.last_successful_sync_at ?? undefined}>
+        <span className="text-ink" title={metrics.last_successful_sync_at ?? undefined}>
           {relativeTime(metrics.last_successful_sync_at)}
         </span>
       </div>
-      <div className="flex justify-between text-gray-600">
+      <div className="flex justify-between text-ink-2">
         <span>Last failed sync</span>
-        <span className="text-gray-800" title={metrics.last_failed_sync_at ?? undefined}>
+        <span className="text-ink" title={metrics.last_failed_sync_at ?? undefined}>
           {relativeTime(metrics.last_failed_sync_at)}
         </span>
       </div>
@@ -201,10 +201,10 @@ const ProviderHealthRow = ({ health, providerLabel }: { health: ProviderHealth; 
     (health.status === 'failed' || health.status === 'token_expired' || !!health.last_error);
 
   return (
-    <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 space-y-3">
+    <div className="rounded-lg border border-line-2 bg-canvas p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-gray-900">{providerLabel}</span>
+          <span className="text-sm font-semibold text-ink">{providerLabel}</span>
           <Pill tone={health.connected ? 'green' : 'gray'}>
             {health.connected ? 'Connected' : 'Not connected'}
           </Pill>
@@ -212,32 +212,32 @@ const ProviderHealthRow = ({ health, providerLabel }: { health: ProviderHealth; 
         <Pill tone={display.tone}>{display.label}</Pill>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+      <div className="grid grid-cols-2 gap-2 text-xs text-ink-2">
         <div>
-          <span className="text-gray-400">Last successful sync</span>
-          <div className="text-gray-700 mt-0.5" title={health.last_success_at ?? undefined}>
+          <span className="text-ink-3">Last successful sync</span>
+          <div className="text-ink-2 mt-0.5" title={health.last_success_at ?? undefined}>
             {relativeTime(health.last_success_at)}
           </div>
         </div>
         <div>
-          <span className="text-gray-400">Last attempted</span>
-          <div className="text-gray-700 mt-0.5" title={health.last_attempted_at ?? undefined}>
+          <span className="text-ink-3">Last attempted</span>
+          <div className="text-ink-2 mt-0.5" title={health.last_attempted_at ?? undefined}>
             {relativeTime(health.last_attempted_at)}
           </div>
         </div>
       </div>
 
       {showFailureDetails && (
-        <div className="border-t border-gray-200 pt-3 space-y-1.5 text-xs">
+        <div className="border-t border-line pt-3 space-y-1.5 text-xs">
           {health.last_error && (
-            <div className="text-red-600 break-words">{health.last_error}</div>
+            <div className="text-neg break-words">{health.last_error}</div>
           )}
-          <div className="flex gap-4 text-gray-500">
-            <span>Retries: <span className="text-gray-700 font-medium">{health.retry_count}</span></span>
+          <div className="flex gap-4 text-ink-3">
+            <span>Retries: <span className="text-ink-2 font-medium">{health.retry_count}</span></span>
             {health.next_retry_at && (
               <span>
                 Next retry:{' '}
-                <span className="text-gray-700 font-medium" title={health.next_retry_at}>
+                <span className="text-ink-2 font-medium" title={health.next_retry_at}>
                   {relativeTime(health.next_retry_at)}
                 </span>
               </span>
@@ -265,12 +265,12 @@ const IntegrationHealthSection = ({
 const RecentJobsSection = ({ jobs }: { jobs: RecentJob[] }) => (
   <Card title="Recent Jobs">
     {jobs.length === 0 ? (
-      <p className="text-sm text-gray-500">No jobs recorded yet.</p>
+      <p className="text-sm text-ink-3">No jobs recorded yet.</p>
     ) : (
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
-            <tr className="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-100">
+            <tr className="text-xs text-ink-3 uppercase tracking-wide border-b border-line-2">
               <th className="text-left py-2 pr-4 font-medium">Provider</th>
               <th className="text-left py-2 pr-4 font-medium">Trigger</th>
               <th className="text-left py-2 pr-4 font-medium">Status</th>
@@ -280,21 +280,21 @@ const RecentJobsSection = ({ jobs }: { jobs: RecentJob[] }) => (
               <th className="text-left py-2 font-medium">Error</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-line-2">
             {jobs.map((job) => (
-              <tr key={job.id} className="hover:bg-gray-50 transition-colors">
-                <td className="py-2.5 pr-4 font-medium text-gray-800 capitalize">{job.provider}</td>
-                <td className="py-2.5 pr-4 text-gray-600 capitalize">{job.trigger}</td>
+              <tr key={job.id} className="hover:bg-canvas transition-colors">
+                <td className="py-2.5 pr-4 font-medium text-ink capitalize">{job.provider}</td>
+                <td className="py-2.5 pr-4 text-ink-2 capitalize">{job.trigger}</td>
                 <td className="py-2.5 pr-4">
                   <Pill tone={jobStatusTone(job.status)}>{job.status}</Pill>
                 </td>
-                <td className="py-2.5 pr-4 text-gray-600" title={job.started_at ?? undefined}>
+                <td className="py-2.5 pr-4 text-ink-2" title={job.started_at ?? undefined}>
                   {relativeTime(job.started_at)}
                 </td>
-                <td className="py-2.5 pr-4 text-gray-600">{formatDuration(job.duration_ms)}</td>
-                <td className="py-2.5 pr-4 text-gray-600">{job.retry_count}</td>
-                <td className="py-2.5 text-red-600 text-xs max-w-xs truncate" title={job.last_error ?? undefined}>
-                  {job.last_error ?? <span className="text-gray-300">—</span>}
+                <td className="py-2.5 pr-4 text-ink-2">{formatDuration(job.duration_ms)}</td>
+                <td className="py-2.5 pr-4 text-ink-2">{job.retry_count}</td>
+                <td className="py-2.5 text-neg text-xs max-w-xs truncate" title={job.last_error ?? undefined}>
+                  {job.last_error ?? <span className="text-navy-200">—</span>}
                 </td>
               </tr>
             ))}
@@ -350,17 +350,17 @@ const SyncHealth = () => {
   }, [restaurant]);
 
   if (loading) {
-    return <div className="p-8 text-sm text-gray-500">Loading…</div>;
+    return <div className="p-8 text-sm text-ink-3">Loading…</div>;
   }
 
   if (error) {
     return (
       <div className="max-w-3xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sync Health</h1>
-          <p className="text-sm text-gray-500 mt-1">Real-time visibility into integration sync jobs and scheduler state.</p>
+          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
+          <p className="text-sm text-ink-3 mt-1">Real-time visibility into integration sync jobs and scheduler state.</p>
         </div>
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-sm text-red-700">
+        <div className="bg-neg-bg border border-neg/30 rounded-xl p-6 text-sm text-neg">
           {error}
         </div>
       </div>
@@ -371,9 +371,9 @@ const SyncHealth = () => {
     return (
       <div className="max-w-3xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sync Health</h1>
+          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
         </div>
-        <div className="p-8 text-sm text-gray-500">No sync data available yet.</div>
+        <div className="p-8 text-sm text-ink-3">No sync data available yet.</div>
       </div>
     );
   }
@@ -382,8 +382,8 @@ const SyncHealth = () => {
     <div className="max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sync Health</h1>
-          <p className="text-sm text-gray-500 mt-1">Real-time visibility into integration sync jobs and scheduler state. Auto-refreshes every 30s.</p>
+          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
+          <p className="text-sm text-ink-3 mt-1">Real-time visibility into integration sync jobs and scheduler state. Auto-refreshes every 30s.</p>
         </div>
       </div>
 

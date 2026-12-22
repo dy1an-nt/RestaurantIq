@@ -125,14 +125,14 @@ const Analytics = () => {
 
   return (
     <div className="max-w-5xl">
-      <div className="mb-[22px] flex items-start justify-between gap-4">
+      <div className="mb-[22px] flex flex-col sm:flex-row items-start justify-between gap-4">
         <div>
           <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Analytics</h1>
           <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
             Revenue · Top items · Busiest hours · {activeLabel}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <WindowSelector value={requestedDays} onChange={handleWindowChange} />
           <LastSyncedIndicator />
         </div>

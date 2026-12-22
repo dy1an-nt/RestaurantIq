@@ -282,12 +282,13 @@ const releaseLock = async (
 };
 
 /**
- * A refresh failure surfaces as a thrown error from the ingest path. Square's
- * ingest throws "...disconnected — reconnect required." and DoorDash falls back
- * to a dead token that yields a 401. Map those to token_expired so the UI can
- * tell "needs re-auth" apart from a transient failure.
+ * A refused token refresh surfaces as a thrown error from the ingest path
+ * ("<Provider> integration disconnected. Reconnect required.", from
+ * ensureFreshToken), and a dead token yields a 401. Map those to token_expired
+ * so the UI can tell "needs re-auth" apart from a transient failure. Messages
+ * for retryable failures must not match: see the ensureFreshToken tests.
  */
-const isAuthError = (message: string): boolean =>
+export const isAuthError = (message: string): boolean =>
   /disconnect|reconnect|re-auth|401|unauthor|token/i.test(message);
 
 /**

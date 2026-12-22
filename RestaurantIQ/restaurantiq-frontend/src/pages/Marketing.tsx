@@ -32,15 +32,15 @@ const PLATFORMS = ['instagram', 'twitter', 'facebook', 'tiktok', 'general'] as c
 const ResultsSkeleton = () => (
   <div className="space-y-4 animate-pulse">
     {[0, 1, 2].map((i) => (
-      <div key={i} className="border border-gray-100 rounded-lg p-4 space-y-2">
-        <div className="h-3 bg-gray-200 rounded w-full" />
-        <div className="h-3 bg-gray-200 rounded w-5/6" />
-        <div className="h-3 bg-gray-200 rounded w-4/6" />
+      <div key={i} className="border border-line-2 rounded-lg p-4 space-y-2">
+        <div className="h-3 bg-line rounded w-full" />
+        <div className="h-3 bg-line rounded w-5/6" />
+        <div className="h-3 bg-line rounded w-4/6" />
       </div>
     ))}
     <div className="flex flex-wrap gap-2 pt-2">
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-5 w-16 bg-gray-200 rounded-full" />
+        <div key={i} className="h-5 w-16 bg-line rounded-full" />
       ))}
     </div>
   </div>
@@ -69,21 +69,21 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
     <div className="space-y-6">
       {/* Captions */}
       <div>
-        <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider mb-3">
+        <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
           Captions
         </h3>
         {captions.length === 0 ? (
-          <p className="text-sm text-gray-400">No captions generated.</p>
+          <p className="text-sm text-ink-3">No captions generated.</p>
         ) : (
           <div className="space-y-3">
             {captions.map((caption, idx) => (
-              <div key={idx} className="border border-gray-100 rounded-lg p-4 text-sm text-gray-800 leading-relaxed">
+              <div key={idx} className="border border-line-2 rounded-lg p-4 text-sm text-ink leading-relaxed">
                 <p>{caption}</p>
                 <div className="mt-2 flex justify-end">
                   <button
                     type="button"
                     onClick={() => handleCopy(caption, idx)}
-                    className="text-xs text-gray-400 hover:text-navy-700 transition-colors flex items-center gap-1"
+                    className="text-xs text-ink-3 hover:text-navy-700 transition-colors flex items-center gap-1"
                   >
                     {/* Clipboard icon */}
                     <svg
@@ -108,7 +108,7 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
       {/* Hashtags — omit section entirely when empty */}
       {hashtags.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider mb-3">
+          <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
             Hashtags
           </h3>
           <div className="flex flex-wrap gap-2">
@@ -126,17 +126,17 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
 
       {/* Promo Ideas */}
       <div>
-        <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider mb-3">
+        <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
           Promo Ideas
         </h3>
         {promoIdeas.length === 0 ? (
-          <p className="text-sm text-gray-400">No promo ideas generated.</p>
+          <p className="text-sm text-ink-3">No promo ideas generated.</p>
         ) : (
           <div className="space-y-3">
             {promoIdeas.map((idea, idx) => (
-              <div key={idx} className="border border-gray-100 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-800">{idea.title}</p>
-                <p className="mt-1 text-sm text-gray-600 leading-relaxed">{idea.description}</p>
+              <div key={idx} className="border border-line-2 rounded-lg p-4">
+                <p className="text-sm font-semibold text-ink">{idea.title}</p>
+                <p className="mt-1 text-sm text-ink-2 leading-relaxed">{idea.description}</p>
               </div>
             ))}
           </div>
@@ -213,9 +213,9 @@ const Marketing = () => {
     }
   };
 
-  const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
+  const labelClass = 'block text-sm font-medium text-ink-2 mb-1';
   const selectClass =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-navy-500';
+    'w-full rounded-lg border border-line px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-navy-500';
   const primaryBtn =
     'w-full bg-navy-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-navy-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
   const outlineBtn =
@@ -225,8 +225,8 @@ const Marketing = () => {
     <div className="max-w-5xl space-y-6">
       {/* Page header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Marketing Copy</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-2xl font-bold text-ink">Marketing Copy</h1>
+        <p className="text-sm text-ink-3 mt-1">
           Generate platform-ready captions and promo ideas
         </p>
       </div>
@@ -242,7 +242,7 @@ const Marketing = () => {
               Menu Item
             </label>
             {menuItemsError ? (
-              <p className="text-sm text-red-600">{menuItemsError}</p>
+              <p className="text-sm text-neg">{menuItemsError}</p>
             ) : (
               <select
                 id="menu-item"
@@ -344,7 +344,7 @@ const Marketing = () => {
         <div className="bg-white rounded-xl shadow p-6">
           {/* Error banner */}
           {genError && (
-            <div className="mb-4 rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            <div className="mb-4 rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
               {genError}
             </div>
           )}
@@ -357,7 +357,7 @@ const Marketing = () => {
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className="h-10 w-10 text-gray-300 mb-3"
+                className="h-10 w-10 text-navy-200 mb-3"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -370,7 +370,7 @@ const Marketing = () => {
                   d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
                 />
               </svg>
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-ink-3">
                 Select an item and tone, then generate.
               </p>
             </div>

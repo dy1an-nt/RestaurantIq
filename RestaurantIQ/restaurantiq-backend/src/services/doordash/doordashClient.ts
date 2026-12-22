@@ -17,6 +17,7 @@
  * dedup path. Every record is tagged source=doordash downstream.
  */
 import { OrderSource } from '../ingestion/types';
+import { classifyRefreshFailure, RefreshResult } from '../ingestion/tokenRefresh';
 
 export const DOORDASH_SOURCE: OrderSource = 'doordash';
 
@@ -167,18 +168,24 @@ export const getDoorDashClient = (
 /**
  * Refresh an expired DoorDash access token using a stored refresh token.
  *
- * Returns the new access token + its expiry, or null if refresh isn't possible
- * (no refresh token, mock mode, or the provider rejects it). Callers persist the
- * result encrypted. The endpoint/grant shape follows DoorDash's OAuth2 docs.
+ * `refused` means DoorDash rejected the refresh token or none is stored, so the
+ * customer must reconnect. `unavailable` covers mock mode, missing or rejected
+ * OAuth client credentials, a network error, a 5xx or 429, and a malformed
+ * success body. The
+ * endpoint and grant shape follow DoorDash's OAuth2 docs.
  */
 export const refreshAccessToken = async (
   refreshToken: string | null | undefined,
-): Promise<{ accessToken: string; expiresAt: string } | null> => {
-  if (isMockMode() || !refreshToken) return null;
+): Promise<RefreshResult> => {
+  if (isMockMode()) return { outcome: 'unavailable', cause: 'config' };
+  if (!refreshToken) return { outcome: 'refused' };
 
   const clientId = process.env.DOORDASH_CLIENT_ID;
   const clientSecret = process.env.DOORDASH_CLIENT_SECRET;
-  if (!clientId || !clientSecret) return null;
+  if (!clientId || !clientSecret) {
+    console.error('[doordash] token refresh skipped, DOORDASH_CLIENT_ID/SECRET not configured');
+    return { outcome: 'unavailable', cause: 'config' };
+  }
 
   try {
     const res = await fetch(`${BASE_URL}/oauth2/token`, {
@@ -193,15 +200,18 @@ export const refreshAccessToken = async (
     });
     if (!res.ok) {
       console.error(`[doordash] token refresh failed: ${res.status}`);
-      return null;
+      return classifyRefreshFailure(res);
     }
     const json = (await res.json()) as { access_token?: string; expires_in?: number };
-    if (!json.access_token) return null;
+    if (!json.access_token) {
+      console.error('[doordash] token refresh response had no access_token');
+      return { outcome: 'unavailable', cause: 'provider' };
+    }
 
     const expiresAt = new Date(Date.now() + (json.expires_in ?? 3600) * 1000).toISOString();
-    return { accessToken: json.access_token, expiresAt };
+    return { outcome: 'refreshed', token: { accessToken: json.access_token, expiresAt } };
   } catch (err) {
     console.error('[doordash] token refresh error:', (err as Error).message);
-    return null;
+    return { outcome: 'unavailable', cause: 'provider' };
   }
 };

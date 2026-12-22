@@ -166,26 +166,26 @@ describe('refreshAccessToken', () => {
     process.env.DOORDASH_CLIENT_SECRET = 'dd-secret';
   });
 
-  it('returns null in mock mode without calling the network', async () => {
+  it('is unavailable in mock mode without calling the network', async () => {
     process.env.USE_MOCK = 'true';
     const fetchSpy = jest.fn();
     global.fetch = fetchSpy as any;
-    expect(await refreshAccessToken('rt')).toBeNull();
+    expect(await refreshAccessToken('rt')).toEqual({ outcome: 'unavailable', cause: 'config' });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('returns null when no refresh token is provided', async () => {
+  it('is refused when no refresh token is provided', async () => {
     const fetchSpy = jest.fn();
     global.fetch = fetchSpy as any;
-    expect(await refreshAccessToken(null)).toBeNull();
+    expect(await refreshAccessToken(null)).toEqual({ outcome: 'refused' });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('returns null when OAuth client credentials are missing', async () => {
+  it('is unavailable when OAuth client credentials are missing', async () => {
     delete process.env.DOORDASH_CLIENT_ID;
     const fetchSpy = jest.fn();
     global.fetch = fetchSpy as any;
-    expect(await refreshAccessToken('rt')).toBeNull();
+    expect(await refreshAccessToken('rt')).toEqual({ outcome: 'unavailable', cause: 'config' });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -197,8 +197,9 @@ describe('refreshAccessToken', () => {
     }) as any;
 
     const result = await refreshAccessToken('old-refresh');
-    expect(result!.accessToken).toBe('new-access');
-    const expiryMs = new Date(result!.expiresAt).getTime();
+    if (result.outcome !== 'refreshed') throw new Error(`expected refreshed, got ${result.outcome}`);
+    expect(result.token.accessToken).toBe('new-access');
+    const expiryMs = new Date(result.token.expiresAt!).getTime();
     // ~1h out (allow generous slack for test execution).
     expect(expiryMs).toBeGreaterThanOrEqual(before + 3600 * 1000 - 5000);
     expect(expiryMs).toBeLessThanOrEqual(Date.now() + 3600 * 1000 + 5000);
@@ -211,21 +212,59 @@ describe('refreshAccessToken', () => {
     expect(init.body.toString()).toContain('refresh_token=old-refresh');
   });
 
-  it('returns null when DoorDash responds with a non-OK status', async () => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 401 }) as any;
-    expect(await refreshAccessToken('old-refresh')).toBeNull();
+  it.each([400, 401])('is refused when DoorDash answers %i', async (status) => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status }) as any;
+    expect(await refreshAccessToken('old-refresh')).toEqual({ outcome: 'refused' });
   });
 
-  it('returns null when the response omits an access token', async () => {
+  it('is refused when DoorDash answers invalid_grant', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'invalid_grant' }),
+    }) as any;
+    expect(await refreshAccessToken('old-refresh')).toEqual({ outcome: 'refused' });
+  });
+
+  it.each(['invalid_client', 'unauthorized_client'])(
+    'blames our config, not the grant, when DoorDash answers %s',
+    async (error) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ error }),
+      }) as any;
+      expect(await refreshAccessToken('old-refresh')).toEqual({
+        outcome: 'unavailable',
+        cause: 'config',
+      });
+    },
+  );
+
+  it.each([408, 429, 500, 503])('is unavailable when DoorDash answers %i', async (status) => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status }) as any;
+    expect(await refreshAccessToken('old-refresh')).toEqual({
+      outcome: 'unavailable',
+      cause: 'provider',
+    });
+  });
+
+  it('is unavailable when the response omits an access token', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ expires_in: 3600 }),
     }) as any;
-    expect(await refreshAccessToken('old-refresh')).toBeNull();
+    expect(await refreshAccessToken('old-refresh')).toEqual({
+      outcome: 'unavailable',
+      cause: 'provider',
+    });
   });
 
-  it('returns null and swallows network errors', async () => {
+  it('is unavailable when the request throws', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('ECONNRESET')) as any;
-    expect(await refreshAccessToken('old-refresh')).toBeNull();
+    expect(await refreshAccessToken('old-refresh')).toEqual({
+      outcome: 'unavailable',
+      cause: 'provider',
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
 
@@ -51,6 +51,7 @@ async function maybeNotify(count: number): Promise<void> {
 const AlertsBanner = () => {
   const { session } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [dismissed, setDismissed] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
@@ -113,33 +114,35 @@ const AlertsBanner = () => {
     }
   };
 
-  if (dismissed || unreadCount === 0) return null;
+  // The dashboard already leads with the top alert, so the banner would repeat
+  // it. Checked after the effect above so browser notifications still fire.
+  if (pathname === '/' || dismissed || unreadCount === 0) return null;
 
   return (
-    <div className="mb-6 bg-amber-50 border border-amber-200 px-4 py-3 rounded-lg">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-amber-800">
-          <span className="mr-2" aria-hidden="true">&#9888;</span>
+    <div className="mb-6 bg-surface shadow-panel px-4 py-3 rounded-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span className="flex items-center gap-3 text-sm font-medium text-ink">
+          <span className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0" aria-hidden="true" />
           You have {unreadCount} unread alert{unreadCount !== 1 ? 's' : ''} &mdash; review your menu performance.
         </span>
-        <div className="flex items-center gap-3 ml-4 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => navigate('/alerts')}
-            className="px-3 py-1.5 bg-amber-600 text-white text-xs font-medium rounded-md hover:bg-amber-700 transition-colors"
+            className="px-3.5 py-2 bg-navy-700 text-white text-[13px] font-medium rounded-lg hover:bg-navy-800 transition-colors"
           >
             View alerts
           </button>
           <button
             onClick={handleDismissAll}
             disabled={isDismissing}
-            className="px-3 py-1.5 bg-white border border-amber-300 text-amber-800 text-xs font-medium rounded-md hover:bg-amber-100 transition-colors disabled:opacity-50"
+            className="px-3.5 py-2 bg-navy-50 text-navy-700 text-[13px] font-medium rounded-lg hover:bg-navy-100 transition-colors disabled:opacity-50"
           >
             {isDismissing ? 'Dismissing…' : 'Dismiss all'}
           </button>
         </div>
       </div>
       {dismissError && (
-        <p className="mt-2 text-xs text-red-600">{dismissError}</p>
+        <p className="mt-2 text-xs text-neg">{dismissError}</p>
       )}
     </div>
   );

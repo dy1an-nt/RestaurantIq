@@ -68,9 +68,9 @@ type FetchState =
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
 const PRIORITY_CONFIG: Record<Priority, { label: string; chip: string; border: string; cardBg: string }> = {
-  high:   { label: 'High priority',   chip: 'bg-red-50 text-red-600 border border-red-200',       border: 'border-red-400',    cardBg: 'bg-red-50/40' },
-  medium: { label: 'Medium priority', chip: 'bg-warn-bg text-warn border border-warn/30',          border: 'border-amber-400',  cardBg: 'bg-white' },
-  low:    { label: 'Low priority',    chip: 'bg-navy-50 text-navy-700 border border-navy-100',     border: 'border-navy-200',   cardBg: 'bg-white' },
+  high:   { label: 'High priority',   chip: 'bg-neg-bg text-neg border border-neg/30',       border: 'border-l-neg',    cardBg: 'bg-white' },
+  medium: { label: 'Medium priority', chip: 'bg-warn-bg text-warn border border-warn/30',          border: 'border-l-warn',  cardBg: 'bg-white' },
+  low:    { label: 'Low priority',    chip: 'bg-navy-50 text-navy-700 border border-navy-100',     border: 'border-l-navy-200',   cardBg: 'bg-white' },
 };
 
 // ─── Link config ──────────────────────────────────────────────────────────────
@@ -159,23 +159,23 @@ function parseInsights(raw: unknown): Insight[] {
 const SkeletonCard = () => (
   <div className="bg-white rounded-xl border border-line p-5 space-y-4 animate-pulse">
     <div className="flex gap-2">
-      <div className="h-5 w-28 bg-gray-100 rounded-full" />
-      <div className="h-5 w-24 bg-gray-100 rounded-full" />
+      <div className="h-5 w-28 bg-navy-50 rounded-full" />
+      <div className="h-5 w-24 bg-navy-50 rounded-full" />
     </div>
-    <div className="h-5 w-3/4 bg-gray-200 rounded" />
+    <div className="h-5 w-3/4 bg-line rounded" />
     <div className="space-y-2 pt-1">
-      <div className="h-3 w-20 bg-gray-100 rounded" />
-      <div className="h-4 w-full bg-gray-100 rounded" />
-      <div className="h-4 w-5/6 bg-gray-100 rounded" />
+      <div className="h-3 w-20 bg-navy-50 rounded" />
+      <div className="h-4 w-full bg-navy-50 rounded" />
+      <div className="h-4 w-5/6 bg-navy-50 rounded" />
     </div>
-    <div className="h-9 w-40 bg-gray-100 rounded-lg" />
+    <div className="h-9 w-40 bg-navy-50 rounded-lg" />
   </div>
 );
 
 // ─── Explainability bar ─────────────────────────────────────────────
 
 const CONFIDENCE_CHIP: Record<InsightsMeta['confidence'], string> = {
-  high:   'bg-green-50 text-green-700 border border-green-200',
+  high:   'bg-pos-bg text-pos border border-pos/30',
   medium: 'bg-warn-bg text-warn border border-warn/30',
   low:    'bg-navy-50 text-navy-700 border border-navy-100',
 };
@@ -221,12 +221,12 @@ const ExecutiveSummary = ({ insights }: { insights: Insight[] }) => {
         </h2>
         <div className="flex gap-2">
           {highCount > 0 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[11.5px] font-bold border border-red-400/40">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent text-navy-900 text-[11.5px] font-bold">
               {highCount} high priority
             </span>
           )}
           {mediumCount > 0 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[11.5px] font-bold border border-amber-400/40">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-white text-[11.5px] font-bold border border-white/20">
               {mediumCount} this week
             </span>
           )}
@@ -278,7 +278,7 @@ const InsightCard = ({ insight, rank, tab, isNew, pending, onSetStatus }: Insigh
             {priorityCfg.label}
           </span>
           {isNew && (
-            <span className="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold bg-green-50 text-green-700 border border-green-200">
+            <span className="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold bg-pos-bg text-pos border border-pos/30">
               New
             </span>
           )}
@@ -341,7 +341,7 @@ const InsightCard = ({ insight, rank, tab, isNew, pending, onSetStatus }: Insigh
               <button
                 onClick={() => onSetStatus('completed')}
                 disabled={pending}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-bold text-green-700 hover:bg-green-50 transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-bold text-pos hover:bg-pos-bg transition-colors disabled:opacity-60"
               >
                 <Icon name="check" size={14} />
                 Mark done
@@ -543,7 +543,7 @@ const InsightsPanel = () => {
       {/* Action error — kept out of the main fetch state so a failed button
           click or refresh doesn't wipe the list off the screen. */}
       {actionError && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 text-[12.5px] font-medium text-red-600">
+        <div className="flex items-center gap-2 bg-neg-bg border border-neg/30 rounded-lg px-4 py-2.5 text-[12.5px] font-medium text-neg">
           <Icon name="attention" size={15} className="flex-shrink-0" />
           {actionError}
         </div>
@@ -578,7 +578,7 @@ const InsightsPanel = () => {
         tab !== 'active' ? (
           <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
             <Icon name={tab === 'completed' ? 'check' : 'close'} size={32} className="text-ink-3 mx-auto" />
-            <p className="text-base font-bold text-gray-700">
+            <p className="text-base font-bold text-ink-2">
               No {tab} insights
             </p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
@@ -589,8 +589,8 @@ const InsightsPanel = () => {
           </div>
         ) : hasEnoughData ? (
           <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
-            <Icon name="check" size={32} className="text-green-700 mx-auto" />
-            <p className="text-base font-bold text-gray-700">You're all caught up</p>
+            <Icon name="check" size={32} className="text-pos mx-auto" />
+            <p className="text-base font-bold text-ink-2">You're all caught up</p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
               Every recommendation has been actioned. New insights appear automatically after your
               next sync, or hit Refresh to regenerate now.
@@ -599,7 +599,7 @@ const InsightsPanel = () => {
         ) : (
           <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
             <Icon name="insights" size={32} className="text-ink-3 mx-auto" />
-            <p className="text-base font-bold text-gray-700">No insights yet</p>
+            <p className="text-base font-bold text-ink-2">No insights yet</p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
               Connect your Square POS and sync at least 3 days of sales — AI recommendations appear once there's enough data to analyze.
             </p>

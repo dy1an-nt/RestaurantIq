@@ -12,17 +12,10 @@ import {
   encryptToken,
   EncryptionKeyMismatchError,
 } from '../../lib/tokenCrypto';
+import { RefreshResult, UnavailableCause } from './tokenRefresh';
 
 /** Refresh the access token when it expires within this window. */
 export const TOKEN_EXPIRY_WINDOW_MS = 5 * 60 * 1000;
-
-export interface RefreshedToken {
-  accessToken: string;
-  /** A rotated refresh token, or null/absent when the provider keeps the old one. */
-  refreshToken?: string | null;
-  /** ISO expiry of the new access token, or null when the provider omits it. */
-  expiresAt: string | null;
-}
 
 export interface TokenProvider {
   /** Log prefix, e.g. 'square'. */
@@ -36,8 +29,20 @@ export interface TokenProvider {
     /** Boolean "integration connected" flag on the restaurants row. */
     connected: string;
   };
-  refresh: (refreshToken: string | null) => Promise<RefreshedToken | null>;
+  refresh: (refreshToken: string | null) => Promise<RefreshResult>;
 }
+
+/**
+ * The errors a failed refresh throws. They are the contract with the
+ * scheduler's isAuthError: refused must match it (token_expired, no retry),
+ * unavailable must not (failed, retried). A test pins both.
+ */
+export const refreshRefusedMessage = (label: string): string =>
+  `${label} integration disconnected. Reconnect required.`;
+export const refreshUnavailableMessage = (label: string, cause: UnavailableCause): string =>
+  cause === 'config'
+    ? `${label} sync is not configured on the server. The sync will retry.`
+    : `${label} sign-in service is unavailable right now. The sync will retry.`;
 
 export type TokenCreds = { id: string } & Record<string, unknown>;
 
@@ -68,7 +73,9 @@ const readAccessToken = (
 /**
  * Return a usable access token, refreshing it first when it has expired or
  * expires within TOKEN_EXPIRY_WINDOW_MS. A row with no recorded expiry is
- * treated as fresh, since nothing proves it stale.
+ * treated as fresh, since nothing proves it stale. An expiry that does not
+ * parse as a date is treated as expired, so a corrupt value costs one refresh
+ * instead of silently skipping every future one.
  *
  * Side effects on the restaurants row:
  *  - Valid token stored under a legacy key or in plaintext: re-encrypted under
@@ -76,9 +83,13 @@ const readAccessToken = (
  *  - Successful refresh: new access token, expiry and refresh token persisted
  *    (encrypted), and the integration marked connected. A failed write is
  *    logged and the fresh token is still returned, so the sync can proceed.
- *  - Failed refresh (none stored, or the provider refused): the integration is
- *    marked disconnected and this throws. The message matches the scheduler's
- *    isAuthError, so the job is recorded as token_expired and not retried.
+ *  - Refused refresh (none stored, or the provider rejected it): the
+ *    integration is marked disconnected and this throws. The message matches
+ *    the scheduler's isAuthError, so the job is recorded as token_expired and
+ *    not retried.
+ *  - Unavailable refresh: the row is left alone and this throws a message that
+ *    does not match isAuthError, so the job is recorded as failed and retried.
+ *    A provider outage must not disconnect every tenant it touches.
  */
 export const ensureFreshToken = async (
   restaurant: TokenCreds,
@@ -89,7 +100,9 @@ export const ensureFreshToken = async (
 
   const expiresAtIso = column(restaurant, columns.expiresAt);
   const expiresAt = expiresAtIso ? new Date(expiresAtIso).getTime() : null;
-  const expired = expiresAt !== null && expiresAt - TOKEN_EXPIRY_WINDOW_MS <= Date.now();
+  const expired =
+    expiresAt !== null &&
+    (Number.isNaN(expiresAt) || expiresAt - TOKEN_EXPIRY_WINDOW_MS <= Date.now());
 
   if (!expired) {
     if (current.needsReEncrypt && current.plaintext) {
@@ -107,8 +120,17 @@ export const ensureFreshToken = async (
   const storedRefresh = column(restaurant, columns.refreshToken);
   const refreshToken = storedRefresh ? decryptTokenSafe(storedRefresh) : null;
 
-  const refreshed = await provider.refresh(refreshToken);
-  if (!refreshed) {
+  const result = await provider.refresh(refreshToken);
+
+  if (result.outcome === 'unavailable') {
+    console.error(
+      `[${name}] token refresh unavailable`,
+      JSON.stringify({ restaurantId: restaurant.id, cause: result.cause }),
+    );
+    throw new Error(refreshUnavailableMessage(label, result.cause));
+  }
+
+  if (result.outcome === 'refused') {
     const { error } = await supabase
       .from('restaurants')
       .update({ [columns.connected]: false })
@@ -120,12 +142,13 @@ export const ensureFreshToken = async (
       `[${name}] token refresh failed`,
       JSON.stringify({
         restaurantId: restaurant.id,
-        reason: refreshToken ? 'refresh_request_failed' : 'missing_refresh_token',
+        reason: refreshToken ? 'refresh_refused' : 'missing_refresh_token',
       }),
     );
-    throw new Error(`${label} integration disconnected. Reconnect required.`);
+    throw new Error(refreshRefusedMessage(label));
   }
 
+  const refreshed = result.token;
   const updates: Record<string, unknown> = {
     [columns.accessToken]: encryptToken(refreshed.accessToken),
     [columns.connected]: true,

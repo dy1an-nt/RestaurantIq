@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiJson } from '../lib/api';
 import { useRestaurant } from './restaurant/RestaurantContext';
-import Icon, { IconName } from './Icons';
 import InfoTooltip from './InfoTooltip';
+import DailySalesBars, { DailySalesPoint } from './charts/DailySalesBars';
 import { formatCents, formatDollars } from '../lib/format';
 
-interface RevenueTrendPoint {
-  date: string;
-  revenue_cents: number;
-}
 interface HourlyPoint {
   day: number;
   hour: number;
@@ -16,40 +12,50 @@ interface HourlyPoint {
   orders: number;
 }
 interface AnalyticsDashboard {
-  revenueTrend: RevenueTrendPoint[];
+  revenueTrend: DailySalesPoint[];
   hourlyDistribution: HourlyPoint[];
+  meta: { from: string; to: string; earliest_data_date: string | null };
 }
 
-interface Kpi {
+interface Summary {
+  revenue: number;
+  orders: number;
+  trend: DailySalesPoint[];
+  from: string;
+  to: string;
+}
+
+interface FigureProps {
   label: string;
   value: string;
-  icon: IconName;
   /** Short explanation of what the number means and where it comes from. */
   tooltip: string;
+  large?: boolean;
 }
 
-const KpiCard = ({ kpi }: { kpi: Kpi }) => (
-  <div className="bg-surface border border-line rounded shadow-sm p-[18px]">
-    <div className="w-9 h-9 rounded-[9px] bg-navy-50 text-navy-700 flex items-center justify-center mb-[14px]">
-      <Icon name={kpi.icon} size={19} />
-    </div>
+const Figure = ({ label, value, tooltip, large = false }: FigureProps) => (
+  <div>
     <div className="flex items-center gap-1.5">
-      <span className="text-[11px] font-bold tracking-[0.07em] uppercase text-ink-3">{kpi.label}</span>
-      <InfoTooltip text={kpi.tooltip} label={`What is ${kpi.label}?`} />
+      <span className="text-sm font-medium text-ink-2">{label}</span>
+      <InfoTooltip text={tooltip} label={`What is ${label}?`} />
     </div>
-    <div className="mt-2 text-[26px] font-extrabold tracking-[-0.02em] text-ink tnum">{kpi.value}</div>
+    <div
+      className={`mt-1 font-semibold tracking-[-0.02em] text-ink tnum ${large ? 'text-[44px] leading-none' : 'text-[24px] leading-tight'}`}
+    >
+      {value}
+    </div>
   </div>
 );
 
 /**
- * Four KPI stat cards for the dashboard. Values are derived from the same
- * analytics + menu-item endpoints the rest of the app uses. We intentionally
+ * Headline figures beside the daily sales chart, all from the one analytics
+ * response the rest of the app uses. We intentionally
  * do NOT show week-over-week deltas: the backend exposes no previous-period
  * comparison, so a "+8.4%" here would be fabricated.
  */
 const DashboardKpis = () => {
   const { restaurant } = useRestaurant();
-  const [kpis, setKpis] = useState<Kpi[] | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
 
   useEffect(() => {
     if (!restaurant) return;
@@ -58,56 +64,21 @@ const DashboardKpis = () => {
 
     (async () => {
       try {
-        const [analyticsRes, itemsRes] = await Promise.all([
-          apiFetch('/api/analytics/dashboard', { signal: controller.signal }),
-          apiFetch('/api/menu-items', { signal: controller.signal }),
-        ]);
-        const analyticsBody = (await analyticsRes.json()) as { data: AnalyticsDashboard | null };
-        const itemsBody = (await itemsRes.json()) as { data: unknown[] | null };
+        const data = await apiJson<AnalyticsDashboard>('/api/analytics/dashboard', {
+          signal: controller.signal,
+        });
         if (cancelled) return;
 
-        const trend = analyticsBody.data?.revenueTrend ?? [];
-        const hours = analyticsBody.data?.hourlyDistribution ?? [];
-        const itemCount = itemsBody.data?.length ?? 0;
-
+        const { revenueTrend: trend, hourlyDistribution, meta } = data;
         const revenue = trend.reduce((s, p) => s + p.revenue_cents, 0);
-        const orders = hours.reduce((s, p) => s + p.orders, 0);
-        const aov = orders > 0 ? revenue / orders : 0;
-
-        if (revenue === 0 && orders === 0 && itemCount === 0) {
-          setKpis([]); // nothing to show — table renders its own empty state
-          return;
-        }
-
-        setKpis([
-          {
-            label: '30-Day Revenue',
-            value: formatDollars(revenue),
-            icon: 'margins',
-            tooltip:
-              'Menu-item sales (quantity × item price) over the last 30 days. May differ from your POS gross total, which can also include tax, tips, and discounts.',
-          },
-          {
-            label: 'Orders',
-            value: orders.toLocaleString('en-US'),
-            icon: 'analytics',
-            tooltip: 'Number of orders in the last 30 days across all connected channels (Square + DoorDash).',
-          },
-          {
-            label: 'Avg. Order Value',
-            value: formatCents(aov),
-            icon: 'dashboard',
-            tooltip: '30-day menu revenue divided by the number of orders in the same window.',
-          },
-          {
-            label: 'Items Tracked',
-            value: itemCount.toLocaleString('en-US'),
-            icon: 'integrations',
-            tooltip: 'Distinct menu items synced from your connected POS and delivery integrations.',
-          },
-        ]);
+        const orders = hourlyDistribution.reduce((s, p) => s + p.orders, 0);
+        // A new restaurant has less than a full window: start at its first day.
+        const first = meta.earliest_data_date;
+        const from = first && first > meta.from ? first : meta.from;
+        // Nothing to show yet: the table renders its own empty state.
+        setSummary(revenue === 0 && orders === 0 ? null : { revenue, orders, trend, from, to: meta.to });
       } catch {
-        if (!cancelled) setKpis([]); // peripheral — fail quietly
+        if (!cancelled) setSummary(null); // peripheral — fail quietly
       }
     })();
 
@@ -117,14 +88,43 @@ const DashboardKpis = () => {
     };
   }, [restaurant]);
 
-  if (!kpis || kpis.length === 0) return null;
+  if (!summary) return null;
+
+  const { revenue, orders, trend, from, to } = summary;
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-[22px]">
-      {kpis.map((k) => (
-        <KpiCard key={k.label} kpi={k} />
-      ))}
-    </div>
+    <section aria-label="Sales summary" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-4 flex flex-col justify-center gap-6">
+        <Figure
+          large
+          label="Menu sales"
+          value={formatDollars(revenue)}
+          tooltip="Menu-item sales (quantity × item price) over the last 30 days. May differ from your POS gross total, which can also include tax, tips, and discounts."
+        />
+        <div className="flex lg:flex-col gap-x-10 gap-y-6">
+          <Figure
+            label="Total orders"
+            value={orders.toLocaleString('en-US')}
+            tooltip="Number of orders in the last 30 days across all connected channels (Square + DoorDash)."
+          />
+          <Figure
+            label="Average order"
+            value={orders > 0 ? formatCents(revenue / orders) : '—'}
+            tooltip="30-day menu sales divided by the number of orders in the same window."
+          />
+        </div>
+      </div>
+      <div className="lg:col-span-8 bg-surface rounded-2xl shadow-panel p-5 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">Daily sales</h2>
+          <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm bg-accent" />
+            Fridays and Saturdays
+          </span>
+        </div>
+        <DailySalesBars data={trend} from={from} to={to} />
+      </div>
+    </section>
   );
 };
 
