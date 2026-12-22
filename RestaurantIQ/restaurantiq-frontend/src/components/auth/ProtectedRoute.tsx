@@ -9,7 +9,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div className="p-8 text-sm text-gray-500">Loading…</div>;
+    return <div className="p-8 text-sm text-ink-3">Loading…</div>;
   }
 
   if (!user) {

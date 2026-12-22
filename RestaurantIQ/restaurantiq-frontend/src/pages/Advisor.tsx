@@ -72,7 +72,7 @@ export default function Advisor() {
         <button
           onClick={handleRefresh}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-navy-700 text-white text-sm font-semibold hover:bg-navy-800 disabled:opacity-60 transition-colors"
         >
           {refreshing ? (
             <>
@@ -91,23 +91,23 @@ export default function Advisor() {
       </div>
 
       {stale && (
-        <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-700">
+        <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-warn-bg border border-warn/30 text-sm text-warn">
           <Icon name="attention" size={16} />
           Data may be out of date — sync your POS to refresh
         </div>
       )}
 
       {error && (
-        <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">{error}</div>
+        <div className="px-4 py-3 rounded-xl bg-neg-bg border border-neg/30 text-sm text-neg">{error}</div>
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-gray-400">Loading…</div>
+        <div className="py-12 text-center text-sm text-ink-3">Loading…</div>
       ) : !hasData ? (
-        <div className="py-16 flex flex-col items-center justify-center text-center bg-white rounded-xl border border-gray-200">
-          <Icon name="advisor" size={40} className="text-gray-200 mb-3" />
-          <p className="text-sm text-gray-500 font-medium mb-1">No forecast yet</p>
-          <p className="text-xs text-gray-400 max-w-xs">
+        <div className="py-16 flex flex-col items-center justify-center text-center bg-white rounded-xl border border-line">
+          <Icon name="advisor" size={40} className="text-navy-200 mb-3" />
+          <p className="text-sm text-ink-3 font-medium mb-1">No forecast yet</p>
+          <p className="text-xs text-ink-3 max-w-xs">
             Click Refresh to generate your first purchasing plan. You need at least 14 days of sales history.
           </p>
         </div>

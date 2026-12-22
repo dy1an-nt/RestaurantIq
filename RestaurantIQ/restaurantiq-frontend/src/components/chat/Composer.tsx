@@ -37,9 +37,9 @@ export default function Composer({ onSend, disabled }: Props) {
   const nearLimit = value.length > 1800;
 
   return (
-    <div className="border-t border-gray-200 bg-white px-4 py-3">
+    <div className="border-t border-line bg-white px-4 py-3">
       {nearLimit && (
-        <p className="text-xs text-amber-600 mb-1">{value.length}/2000 characters</p>
+        <p className="text-xs text-warn mb-1">{value.length}/2000 characters</p>
       )}
       <div className="flex items-end gap-2">
         <textarea
@@ -52,13 +52,13 @@ export default function Composer({ onSend, disabled }: Props) {
           disabled={disabled}
           placeholder="Ask anything about your restaurant…"
           maxLength={2000}
-          className="flex-1 resize-none rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:opacity-50 disabled:bg-gray-50"
+          className="flex-1 resize-none rounded-xl border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-transparent disabled:opacity-50 disabled:bg-canvas"
           style={{ minHeight: '40px', maxHeight: '120px' }}
         />
         <button
           onClick={submit}
           disabled={!canSend}
-          className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-navy-700 text-white hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Send"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
