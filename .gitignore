@@ -44,8 +44,13 @@ coverage/
 # --- Local Supabase / misc ---
 .supabase/
 
-# --- Claude Code internal files ---
-.claude/
+# --- Claude Code: shared setup is tracked, everything else stays local ---
+.claude/*
+!.claude/agents/
+!.claude/hooks/
+!.claude/skills/
+!.claude/settings.json
+!.claude/smoke-check.sh
 
 # --- Codex worktrees (live nested checkouts, ~169MB, absolute-path .git file) ---
 # Only the worktrees dir: .codex/agents/ stays trackable, mirroring .claude/agents/.
