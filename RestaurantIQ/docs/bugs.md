@@ -252,6 +252,6 @@ A running record of every notable bug found during development: what broke, how 
 
 **Diagnosis.** Each sync rebuilt `daily_summaries` from orders placed after "now minus 30 days", an instant partway through a day. It then replaced and pruned rows by date, so that first day was rewritten from only its later orders, or deleted if it had none. The window moves forward daily, so each day was damaged as it reached the edge and never rebuilt. The existing tests set the clock to midnight, the one time the first day is whole.
 
-**Fix.** `recomputeRange` takes dates instead of instants and reads from midnight to the next midnight, so it cannot be given part of a day. The new tests set the clock to 15:30. The orders were never touched, so damaged days inside the 90-day window can be rebuilt by clearing `restaurants.summaries_covered_from` and syncing.
+**Fix.** `recomputeRange` takes dates instead of instants and reads from midnight to the next midnight, so it cannot be given part of a day. The new tests set the clock to 15:30. The orders were never touched, so migration 033 recalculates the damaged totals from them.
 
 **Lesson.** When a write replaces a whole bucket, the read that feeds it has to cover the whole bucket. A test clock set to a round value can hide the boundary it is meant to check.
