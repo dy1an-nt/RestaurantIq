@@ -17,9 +17,18 @@
   KPIs, margins, insights) still uses a trailing 30 days. There is no custom
   date range. A "Last synced" indicator + stale-data warning surface when data
   is old.
-- **Aggregation is computed app-side.** Fine for a pilot-scale restaurant
-  (thousands of orders/month); a very high-volume location (tens of thousands/
-  month) would pull a lot of rows to aggregate. *(Review M1.)*
+- **Most aggregation is computed app-side.** The dashboard heatmap and channel
+  margins group raw orders in Postgres (migration 028). At 50,000 orders in 30
+  days they answered in about 40 and 55 ms on a laptop, one request at a time.
+  That has not been measured on hosted Supabase or under concurrent load. The time still
+  grows with the restaurant's order count, because both read every order in the
+  window. The other analytics read `daily_summaries` and add it up in Node.
+  Numbers and method: [benchmark](benchmarks/aggregations/README.md).
+- **Some analytics can undercount on larger menus.** Item margins, insights,
+  forecasts, alerts, menu item stats and advisor chat read `daily_summaries`
+  without paging, and the Supabase API returns at most 1,000 rows by default. A
+  menu with about 34 items selling every day passes that in 30 days, and the rest
+  is dropped without an error. The dashboard and channel margins are not affected.
 - **Ingestion is not transactional.** A crash mid-sync could in principle leave
   partially-written data for that sync. Re-running the sync is idempotent and
   self-heals. *(Review H3.)*
