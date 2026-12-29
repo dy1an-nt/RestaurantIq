@@ -20,15 +20,15 @@ const LastSyncedIndicator = () => {
 
   if (isStale) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-warn-bg border border-warn/30 px-2.5 py-1 text-[12px] font-semibold text-warn">
+      <div className="inline-flex items-center gap-2 rounded-sm bg-warn-bg border border-warn/30 px-2 py-1 text-xs font-semibold text-warn">
         <span className="w-1.5 h-1.5 rounded-full bg-warn" />
-        Data may be out of date — last synced {relativeTime(lastSyncedAt)}
+        Data may be out of date. Last synced {relativeTime(lastSyncedAt)}
       </div>
     );
   }
 
   return (
-    <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-3">
+    <div className="inline-flex items-center gap-2 text-xs text-ink-3 whitespace-nowrap">
       <span className="w-1.5 h-1.5 rounded-full bg-pos" />
       Last synced {relativeTime(lastSyncedAt)}
     </div>

@@ -5,7 +5,7 @@ import AuthShell from '../components/auth/AuthShell';
 import Icon from '../components/Icons';
 
 const inputWrap =
-  'flex items-center gap-[10px] h-11 px-[14px] border border-line rounded-[9px] bg-surface text-ink-3 transition-shadow focus-within:border-navy-500 focus-within:shadow-[0_0_0_3px_#f1f5fa]';
+  'flex items-center gap-2 h-11 px-3 border border-line rounded-md bg-surface text-ink-3 transition-shadow focus-within:border-navy-500 focus-within:ring-2 focus-within:ring-navy-100';
 const inputField =
   'border-0 outline-none bg-transparent w-full text-sm text-ink placeholder:text-ink-3';
 
@@ -42,24 +42,24 @@ const Signup = () => {
 
   return (
     <AuthShell mode="signup">
-      <h1 className="text-[25px] font-extrabold tracking-tighter text-ink">Create your account</h1>
-      <p className="mt-1.5 mb-[26px] text-sm font-medium text-ink-3">
+      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Create your account</h1>
+      <p className="mt-2 mb-6 text-sm text-ink-3">
         Start tracking your menu performance in minutes.
       </p>
 
       <form onSubmit={handleSubmit}>
         {error && (
-          <div className="mb-4 rounded-sm bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
+          <div className="mb-4 rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
             {error}
           </div>
         )}
 
         <div className="mb-4">
-          <label htmlFor="email" className="block mb-[7px] text-[12.5px] font-bold text-ink-2">
+          <label htmlFor="email" className="block mb-2 text-[13px] font-medium text-ink-2">
             Email address
           </label>
           <div className={inputWrap}>
-            <Icon name="mail" size={17} />
+            <Icon name="mail" size={16} />
             <input
               id="email"
               type="email"
@@ -74,11 +74,11 @@ const Signup = () => {
         </div>
 
         <div className="mb-4">
-          <label htmlFor="password" className="block mb-[7px] text-[12.5px] font-bold text-ink-2">
+          <label htmlFor="password" className="block mb-2 text-[13px] font-medium text-ink-2">
             Password
           </label>
           <div className={inputWrap}>
-            <Icon name="lock" size={17} />
+            <Icon name="lock" size={16} />
             <input
               id="password"
               type="password"
@@ -92,12 +92,12 @@ const Signup = () => {
           </div>
         </div>
 
-        <div className="mb-[22px]">
-          <label htmlFor="confirmPassword" className="block mb-[7px] text-[12.5px] font-bold text-ink-2">
+        <div className="mb-6">
+          <label htmlFor="confirmPassword" className="block mb-2 text-[13px] font-medium text-ink-2">
             Confirm password
           </label>
           <div className={inputWrap}>
-            <Icon name="lock" size={17} />
+            <Icon name="lock" size={16} />
             <input
               id="confirmPassword"
               type="password"
@@ -114,14 +114,14 @@ const Signup = () => {
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-[46px] rounded-[9px] bg-navy-700 text-white text-[15px] font-bold hover:bg-navy-800 transition-colors disabled:opacity-50"
+          className="w-full h-11 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors disabled:opacity-50"
         >
           {loading ? 'Creating account…' : 'Create account'}
         </button>
 
-        <p className="mt-[26px] text-center text-[13px] font-medium text-ink-3">
+        <p className="mt-6 text-center text-[13px] text-ink-3">
           Already have an account?{' '}
-          <Link to="/login" className="font-bold text-navy-700">
+          <Link to="/login" className="font-semibold text-navy-700">
             Sign in
           </Link>
         </p>

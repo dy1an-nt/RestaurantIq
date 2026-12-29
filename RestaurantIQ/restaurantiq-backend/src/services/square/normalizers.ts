@@ -30,7 +30,7 @@ const toCents = (amount: bigint | number | null | undefined): number => {
  *
  * Square catalog items can have multiple variations; each has its own price.
  * For the MVP we collapse to the first variation as the "default" price.
- * Cost is unknown to Square — set to 0 and let the operator fill it in via UI.
+ * Cost is unknown to Square, so it is left out and the operator fills it in via UI.
  */
 export const normalizeCatalogItem = (
   squareItem: SquareCatalogObject,
@@ -54,7 +54,6 @@ export const normalizeCatalogItem = (
     name: itemData.name ?? 'Untitled',
     category: itemData.categories?.[0]?.name ?? itemData.category?.name ?? 'Uncategorized',
     price_cents: priceCents,
-    cost_cents: 0,
     source: 'square',
     external_id: externalId,
   };

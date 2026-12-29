@@ -24,7 +24,7 @@ export default function AIAssistant() {
 
   return (
     <>
-      <div className="flex gap-1 mb-5 border-b border-line">
+      <div className="flex gap-1 mb-6 border-b border-line">
         <TabButton label="AI Insights" active={tab === 'insights'} onClick={() => setTab('insights')} />
         <TabButton label="AI Chat" active={tab === 'chat'} onClick={() => setTab('chat')} />
       </div>

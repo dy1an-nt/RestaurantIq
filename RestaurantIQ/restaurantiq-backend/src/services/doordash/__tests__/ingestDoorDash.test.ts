@@ -121,6 +121,17 @@ describe('ingestDoorDash — first sync', () => {
 });
 
 describe('ingestDoorDash — idempotency (re-sync safety)', () => {
+  it('keeps a cost the owner entered between syncs', async () => {
+    await ingestDoorDash(REST);
+    const burger = db.__rows('menu_items').find((m: any) => m.external_id === 'dd-item-burger');
+    await db.from('menu_items').update({ cost_cents: 450 }).eq('id', burger.id);
+
+    await ingestDoorDash(REST);
+
+    const after = db.__rows('menu_items').find((m: any) => m.id === burger.id);
+    expect(after.cost_cents).toBe(450);
+  });
+
   it('a second immediate sync creates no new rows and does not inflate metrics', async () => {
     await ingestDoorDash(REST);
     const snapshot = {

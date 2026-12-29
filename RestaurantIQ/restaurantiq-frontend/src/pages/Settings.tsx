@@ -13,9 +13,9 @@ import Icon from '../components/Icons';
  * surfaces (Sync Health), keeping those out of the owner's way by default.
  */
 const Row = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex items-center justify-between px-5 py-3.5 border-t border-line first:border-t-0">
-    <span className="text-[13px] font-semibold text-ink-3">{label}</span>
-    <span className="text-sm font-semibold text-ink text-right truncate ml-4">{value}</span>
+  <div className="flex items-center justify-between px-6 py-3 border-t border-line">
+    <span className="text-sm text-ink-3">{label}</span>
+    <span className="text-sm font-medium text-ink text-right truncate ml-4">{value}</span>
   </div>
 );
 
@@ -29,27 +29,27 @@ const Settings = () => {
 
   return (
     <div className="max-w-2xl">
-      <div className="mb-[22px]">
-        <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Settings</h1>
-        <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Settings</h1>
+        <p className="mt-1 text-sm text-ink-3">
           Account, restaurant, and developer options
         </p>
       </div>
 
       {/* Account */}
-      <section className="bg-surface border border-line rounded shadow-sm mb-5">
-        <div className="px-5 py-3 border-b border-line">
-          <h2 className="text-[11px] font-bold tracking-[0.07em] uppercase text-ink-3">Account</h2>
+      <section className="bg-surface rounded-lg shadow-panel mb-6">
+        <div className="px-6 pt-4 pb-2">
+          <h2 className="text-base font-semibold text-ink">Account</h2>
         </div>
         <Row label="Email" value={user?.email ?? '—'} />
       </section>
 
       {/* Restaurant */}
-      <section className="bg-surface border border-line rounded shadow-sm mb-5">
-        <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-          <h2 className="text-[11px] font-bold tracking-[0.07em] uppercase text-ink-3">Restaurant</h2>
-          <Link to="/integrations" className="text-[12px] font-bold text-navy-700 hover:underline">
-            Manage integrations →
+      <section className="bg-surface rounded-lg shadow-panel mb-6">
+        <div className="px-6 pt-4 pb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Restaurant</h2>
+          <Link to="/integrations" className="text-[13px] font-medium text-navy-700 hover:underline">
+            Manage integrations
           </Link>
         </div>
         <Row label="Name" value={restaurant?.name ?? '—'} />
@@ -59,16 +59,16 @@ const Settings = () => {
       </section>
 
       {/* Developer */}
-      <section className="bg-surface border border-line rounded shadow-sm mb-5">
-        <div className="px-5 py-3 border-b border-line">
-          <h2 className="text-[11px] font-bold tracking-[0.07em] uppercase text-ink-3">Developer</h2>
+      <section className="bg-surface rounded-lg shadow-panel mb-6">
+        <div className="px-6 pt-4 pb-2">
+          <h2 className="text-base font-semibold text-ink">Developer</h2>
         </div>
-        <div className="flex items-center justify-between px-5 py-4">
+        <div className="flex items-center justify-between px-6 pt-2 pb-6">
           <div className="pr-4">
-            <p className="text-sm font-bold text-ink">Show developer tools</p>
-            <p className="text-[12.5px] text-ink-3 mt-0.5">
-              Reveals engineering surfaces like Sync Health in the sidebar. Off by default —
-              these are diagnostics, not business analytics.
+            <p className="text-sm font-semibold text-ink">Show developer tools</p>
+            <p className="text-[13px] text-ink-3 mt-0.5">
+              Reveals engineering surfaces like Sync Health in the sidebar. Off by default.
+              These are diagnostics, not business analytics.
             </p>
           </div>
           <button
@@ -92,9 +92,9 @@ const Settings = () => {
 
       <button
         onClick={() => signOut()}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-line text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-line text-sm font-medium text-ink-2 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
       >
-        <Icon name="signout" size={18} />
+        <Icon name="signout" size={16} />
         Sign out
       </button>
     </div>

@@ -40,17 +40,22 @@ export default {
       fontFamily: {
         sans: ['Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
       },
+      // Radius follows component size. A nested shape takes its container's
+      // radius minus the padding between them (8px control, 4px gap, 4px inside).
+      // `full` is for circles, count badges, and switches, not buttons or tags.
       borderRadius: {
-        DEFAULT: '10px', // cards
-        sm: '7px',
-        lg: '14px',      // product-shot frame
+        sm: '4px',      // tags, checkboxes, chart marks
+        DEFAULT: '6px', // small icon buttons, skeleton bars
+        md: '8px',      // buttons, inputs, notices, boxes inside a card
+        lg: '12px',     // cards, panels, tables
+        xl: '16px',     // dialogs
       },
       boxShadow: {
         sm: '0 1px 2px rgba(20,40,63,.05)',
         DEFAULT: '0 1px 3px rgba(20,40,63,.07), 0 6px 16px rgba(20,40,63,.05)',
         panel: '0 4px 20px -2px rgba(20,40,63,.05)', // dashboard panels
-        // hero product shot
-        shot: '0 2px 6px rgba(20,40,63,.06), 0 30px 70px -24px rgba(20,40,63,.34)',
+        // dialogs and marketing media
+        shot: '0 2px 6px rgba(20,40,63,.05), 0 16px 40px -16px rgba(20,40,63,.18)',
       },
       letterSpacing: {
         tightest: '-0.035em', // marketing headlines

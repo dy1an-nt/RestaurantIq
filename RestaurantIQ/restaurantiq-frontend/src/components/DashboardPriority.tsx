@@ -87,16 +87,16 @@ const DashboardPriority = () => {
 
   // Loading — reserve space to avoid layout shift.
   if (top === undefined) {
-    return <div className="h-[72px] rounded-2xl bg-surface shadow-panel animate-pulse" />;
+    return <div className="h-[72px] bg-surface rounded-lg shadow-panel animate-pulse" />;
   }
 
   // All clear — calm, positive state.
   if (top === null) {
     return (
-      <div className="flex items-center gap-3 rounded-2xl bg-surface shadow-panel px-5 py-4">
-        <Icon name="check" size={18} className="text-pos flex-shrink-0" />
+      <div className="flex items-center gap-3 bg-surface rounded-lg shadow-panel px-6 py-4">
+        <Icon name="check" size={16} className="text-pos flex-shrink-0" />
         <div>
-          <p className="text-[15px] font-medium text-ink">All clear today</p>
+          <p className="text-sm font-medium text-ink">All clear today</p>
           <p className="text-[13px] text-ink-3">No alerts need your attention right now.</p>
         </div>
       </div>
@@ -111,15 +111,16 @@ const DashboardPriority = () => {
   return (
     <section
       aria-label="Needs attention today"
-      className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl bg-surface shadow-panel p-4 sm:pl-6"
+      className="flex flex-col sm:flex-row sm:items-center gap-4 bg-surface rounded-lg shadow-panel p-4 sm:p-6"
     >
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        <span className={`mt-[7px] w-2.5 h-2.5 rounded-full flex-shrink-0 ${dot.cls}`}>
-          <span className="sr-only">{dot.label}</span>
-        </span>
         <div className="min-w-0">
-          <p className="text-[15px] font-medium text-ink leading-snug">{top.title}</p>
-          <p className="mt-0.5 text-[13px] text-ink-2 leading-snug">{top.message}</p>
+          <p className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink-2">
+            <span aria-hidden="true" className={`w-2 h-2 rounded-full flex-shrink-0 ${dot.cls}`} />
+            {dot.label}
+          </p>
+          <p className="text-base font-semibold text-ink leading-snug">{top.title}</p>
+          <p className="mt-1 text-sm text-ink-2 leading-snug">{top.message}</p>
         </div>
       </div>
       <div className="flex items-center gap-4 flex-shrink-0">
@@ -130,7 +131,7 @@ const DashboardPriority = () => {
         )}
         <Link
           to={action.to}
-          className="inline-flex items-center h-10 px-4 rounded-lg bg-navy-50 text-navy-700 text-sm font-medium hover:bg-navy-100 transition-colors whitespace-nowrap"
+          className="inline-flex items-center h-10 px-4 rounded-md bg-navy-50 text-navy-700 text-sm font-medium hover:bg-navy-100 transition-colors whitespace-nowrap"
         >
           {action.label}
         </Link>

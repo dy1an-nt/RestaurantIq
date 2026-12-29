@@ -222,6 +222,16 @@ A running record of every notable bug found during development: what broke, how 
 
 **Lesson.** Copyright permission is only one part of visual-asset clearance. Inspect the exact shipped crop for third-party marks and identifiable people, and avoid imagery that could suggest an unaffiliated venue endorses the product.
 
+### 19. Every catalog sync reset item costs to $0
+
+**Symptom.** A cost entered in the app would return to $0 after the next Square or DoorDash sync. Found by reading the ingestion code, then reproduced with a test.
+
+**Diagnosis.** Both normalizers set `cost_cents: 0` because neither provider supplies a cost. `upsertCatalog` upserts the whole row, and on conflict Postgres updates every column in the payload, so the placeholder replaced the owner's number.
+
+**Fix.** Removed `cost_cents` from `MenuItemRow` and both normalizers. The upsert no longer names the column, so existing costs stay and new items start with no cost.
+
+**Lesson.** A sync row should carry only what the provider knows. A placeholder is harmless on insert and destructive on update. Costs that were already reset cannot be recovered from the database, because no cost history is kept.
+
 ---
 
 ### 20. One item sold by weight lost the line items of a whole sync

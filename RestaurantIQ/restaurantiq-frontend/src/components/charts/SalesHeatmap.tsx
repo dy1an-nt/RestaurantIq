@@ -14,7 +14,6 @@ interface Props {
 }
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 // Per the approved tweak: exactly 3 navy shades (5 looked jumbled).
 const SHADES = ['rgba(30,58,95,0.10)', 'rgba(30,58,95,0.42)', 'rgba(30,58,95,0.82)'] as const;
@@ -81,6 +80,15 @@ const SalesHeatmap = ({ data, loading }: Props) => {
     return max;
   }, [matrix]);
 
+  // Draw opening hours only. A fixed 24-hour grid is mostly blank, and on a
+  // phone the blank early morning is all that fits before scrolling.
+  const hours = useMemo(() => {
+    const active = (data ?? []).filter((p) => p.orders > 0).map((p) => p.hour);
+    if (active.length === 0) return Array.from({ length: 24 }, (_, i) => i);
+    const first = Math.min(...active);
+    return Array.from({ length: Math.max(...active) - first + 1 }, (_, i) => first + i);
+  }, [data]);
+
   if (loading) return <Skeleton />;
   const isEmpty = !data || data.length === 0;
   if (isEmpty) return <Empty />;
@@ -89,8 +97,8 @@ const SalesHeatmap = ({ data, loading }: Props) => {
     <div className="overflow-x-auto relative">
       {/* Tooltip overlay */}
       {tooltip && (
-        <div className="absolute top-0 right-0 bg-surface border border-line rounded shadow p-3 text-xs text-ink-2 z-10 pointer-events-none">
-          <div className="font-bold text-ink mb-1">
+        <div className="absolute top-0 right-0 bg-surface rounded-lg shadow-panel shadow p-3 text-xs text-ink-2 z-10 pointer-events-none">
+          <div className="font-semibold text-ink mb-1">
             {DAY_LABELS[tooltip.day]} · {formatHour(tooltip.hour)}
           </div>
           <div>Orders: <span className="font-semibold">{tooltip.orders}</span></div>
@@ -98,17 +106,17 @@ const SalesHeatmap = ({ data, loading }: Props) => {
         </div>
       )}
 
-      <div style={{ minWidth: '640px' }}>
-        {/* Hour column headers — every 3rd hour */}
+      <div style={{ minWidth: `${40 + hours.length * 24}px` }}>
+        {/* Hour column headers, every 3rd hour */}
         <div className="flex ml-10 mb-1">
-          {HOURS.map((h) => (
+          {hours.map((h, i) => (
             <div
               key={h}
               className="flex-1 text-center"
-              style={{ minWidth: '24px', height: '16px' }}
+              style={{ minWidth: '20px', height: '16px' }}
             >
-              {h % 3 === 0 ? (
-                <span className="text-[10.5px] font-semibold text-ink-3">{formatHour(h)}</span>
+              {i % 3 === 0 ? (
+                <span className="text-xs text-ink-3 whitespace-nowrap">{formatHour(h)}</span>
               ) : null}
             </div>
           ))}
@@ -118,20 +126,20 @@ const SalesHeatmap = ({ data, loading }: Props) => {
         {DAY_LABELS.map((dayLabel, day) => (
           <div key={day} className="flex items-center mb-1">
             {/* Row label */}
-            <div className="w-10 shrink-0 text-[11.5px] text-ink-2 font-bold pr-1 text-right">
+            <div className="w-10 shrink-0 text-xs text-ink-2 font-medium pr-2 text-right">
               {dayLabel}
             </div>
             {/* Hour cells */}
-            {HOURS.map((hour) => {
+            {hours.map((hour) => {
               const cell = matrix[day][hour];
               const bg = orderColor(cell.orders, maxOrders);
               return (
                 <div
                   key={hour}
-                  className="flex-1 rounded-[5px] cursor-default transition-opacity hover:opacity-75"
+                  className="flex-1 rounded-sm cursor-default transition-opacity hover:opacity-75"
                   style={{
-                    minWidth: '24px',
-                    height: '26px',
+                    minWidth: '20px',
+                    height: '28px',
                     backgroundColor: bg,
                     marginRight: '4px',
                   }}
@@ -151,13 +159,13 @@ const SalesHeatmap = ({ data, loading }: Props) => {
         ))}
 
         {/* Legend */}
-        <div className="flex items-center gap-2 mt-[14px] ml-10 text-[11.5px] font-semibold text-ink-3">
+        <div className="flex items-center gap-2 mt-4 ml-10 text-xs text-ink-3">
           <span>Quieter</span>
-          <span className="flex gap-[3px]">
+          <span className="flex gap-1">
             {SHADES.map((color) => (
               <i
                 key={color}
-                className="rounded-[3px]"
+                className="rounded-sm"
                 style={{ width: '18px', height: '11px', display: 'inline-block', background: color }}
               />
             ))}

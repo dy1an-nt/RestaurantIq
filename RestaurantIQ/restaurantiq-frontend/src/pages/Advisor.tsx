@@ -59,12 +59,12 @@ export default function Advisor() {
   const stale = forecast?.generated_at && isStale(forecast.generated_at);
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Demand Forecast</h1>
-          <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Demand Forecast</h1>
+          <p className="mt-1 text-sm text-ink-3">
             Projected demand for the next 7 days to guide purchasing
             {forecast?.generated_at && <> · Last updated {relativeTime(forecast.generated_at)}</>}
           </p>
@@ -72,18 +72,16 @@ export default function Advisor() {
         <button
           onClick={handleRefresh}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-navy-700 text-white text-sm font-semibold hover:bg-navy-800 disabled:opacity-60 transition-colors"
+          className="flex items-center justify-center gap-2 flex-shrink-0 px-4 py-2 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 disabled:opacity-60 transition-colors"
         >
           {refreshing ? (
             <>
-              <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-              </svg>
+              <Icon name="sync" size={16} className="animate-spin" />
               Generating…
             </>
           ) : (
             <>
-              <Icon name="sync" size={15} />
+              <Icon name="sync" size={16} />
               Refresh forecast
             </>
           )}
@@ -91,31 +89,31 @@ export default function Advisor() {
       </div>
 
       {stale && (
-        <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-warn-bg border border-warn/30 text-sm text-warn">
+        <div className="flex items-center gap-2 px-4 py-3 rounded-md bg-warn-bg border border-warn/30 text-sm text-warn">
           <Icon name="attention" size={16} />
-          Data may be out of date — sync your POS to refresh
+          Data may be out of date. Sync your POS to refresh
         </div>
       )}
 
       {error && (
-        <div className="px-4 py-3 rounded-xl bg-neg-bg border border-neg/30 text-sm text-neg">{error}</div>
+        <div className="px-4 py-3 rounded-md bg-neg-bg border border-neg/30 text-sm text-neg">{error}</div>
       )}
 
       {loading ? (
         <div className="py-12 text-center text-sm text-ink-3">Loading…</div>
       ) : !hasData ? (
-        <div className="py-16 flex flex-col items-center justify-center text-center bg-white rounded-xl border border-line">
-          <Icon name="advisor" size={40} className="text-navy-200 mb-3" />
-          <p className="text-sm text-ink-3 font-medium mb-1">No forecast yet</p>
-          <p className="text-xs text-ink-3 max-w-xs">
+        <div className="px-6 py-16 flex flex-col items-center justify-center text-center bg-surface rounded-lg shadow-panel">
+          <Icon name="advisor" size={24} className="text-navy-200 mb-3" />
+          <p className="text-base text-ink font-semibold mb-1">No forecast yet</p>
+          <p className="text-sm text-ink-3 max-w-sm">
             Click Refresh to generate your first purchasing plan. You need at least 14 days of sales history.
           </p>
         </div>
       ) : (
         <>
+          <NarrativePanel narrative={forecast!.narrative} isLoading={refreshing} />
           <ForecastTable items={forecast!.items} />
           <InsufficientHistoryList items={forecast!.insufficient_history_items ?? []} />
-          <NarrativePanel narrative={forecast!.narrative} isLoading={refreshing} />
         </>
       )}
     </div>

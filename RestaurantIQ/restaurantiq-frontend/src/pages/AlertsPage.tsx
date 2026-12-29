@@ -35,12 +35,13 @@ function relativeTime(iso: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-// ─── Severity border ───────────────────────────────────────────────────────────
+// ─── Severity ──────────────────────────────────────────────────────────────────
 
-const SEVERITY_BORDER: Record<Alert['severity'], string> = {
-  info: 'border-l-4 border-l-navy-200',
-  warning: 'border-l-4 border-l-warn',
-  critical: 'border-l-4 border-l-neg',
+// Good news carries no severity label; the type tag already says it.
+const SEVERITY_LABEL: Record<Alert['severity'], string | null> = {
+  info: null,
+  warning: 'Medium priority',
+  critical: 'High priority',
 };
 
 // ─── Type badge ────────────────────────────────────────────────────────────────
@@ -61,7 +62,7 @@ const TYPE_BADGE: Record<Alert['type'], TypeBadgeStyle> = {
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
 const SkeletonRow = () => (
-  <div className="bg-white rounded-xl shadow-sm border border-line-2 border-l-4 border-l-line p-4 space-y-2 animate-pulse">
+  <div className="bg-surface rounded-lg shadow-panel p-4 space-y-2 animate-pulse">
     <div className="flex items-center justify-between">
       <div className="h-4 w-32 bg-line rounded" />
       <div className="h-4 w-16 bg-line rounded" />
@@ -79,33 +80,33 @@ interface AlertCardProps {
 
 const AlertCard = ({ alert, onMarkRead }: AlertCardProps) => {
   const badge = TYPE_BADGE[alert.type];
-  const borderClass = SEVERITY_BORDER[alert.severity];
-  const bgClass = alert.is_read ? 'bg-white' : 'bg-navy-50';
+  const severityLabel = SEVERITY_LABEL[alert.severity];
 
   return (
-    <div
-      className={`${bgClass} rounded-xl shadow-sm border border-line-2 ${borderClass} p-4 space-y-2`}
-    >
+    <div className="bg-surface rounded-lg shadow-panel p-4 sm:px-6">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${badge.classes}`}
-          >
-            {badge.label}
-          </span>
-          <span className="text-xs text-ink-3">{relativeTime(alert.created_at)}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
+          <span className={`px-2 py-0.5 rounded-sm text-xs font-medium ${badge.classes}`}>{badge.label}</span>
+          {!alert.is_read && (
+            <span className="flex items-center gap-1.5 font-medium text-ink">
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-accent" />
+              Unread
+            </span>
+          )}
+          {severityLabel && <span>{severityLabel}</span>}
+          <span>{relativeTime(alert.created_at)}</span>
         </div>
         {!alert.is_read && (
           <button
             onClick={() => onMarkRead(alert.id)}
-            className="px-2.5 py-1 bg-white border border-line text-ink-2 text-xs font-medium rounded-md hover:bg-canvas transition-colors flex-shrink-0"
+            className="px-2 py-1 bg-white border border-line text-ink-2 text-xs font-medium rounded-md hover:bg-canvas transition-colors flex-shrink-0"
           >
             Mark read
           </button>
         )}
       </div>
-      <p className="text-sm font-semibold text-ink">{alert.title}</p>
-      <p className="text-sm text-ink-3 leading-relaxed">{alert.message}</p>
+      <p className={`mt-2 text-base text-ink ${alert.is_read ? 'font-medium' : 'font-semibold'}`}>{alert.title}</p>
+      <p className="mt-1 text-sm text-ink-2 leading-relaxed">{alert.message}</p>
     </div>
   );
 };
@@ -216,10 +217,10 @@ const AlertsPage = () => {
   return (
     <div className="space-y-6">
       {/* Page header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Alerts</h1>
-          <p className="text-sm text-ink-3 mt-1">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Alerts</h1>
+          <p className="mt-1 text-sm text-ink-3">
             {restaurant ? `${restaurant.name} · ` : ''}Menu performance notifications
           </p>
         </div>
@@ -227,7 +228,7 @@ const AlertsPage = () => {
           <button
             onClick={handleMarkAllRead}
             disabled={isMarkingAll}
-            className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors disabled:opacity-50"
+            className="flex-shrink-0 px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors disabled:opacity-50"
           >
             {isMarkingAll ? 'Marking…' : 'Mark all read'}
           </button>
@@ -236,7 +237,7 @@ const AlertsPage = () => {
 
       {/* Inline error banner for mutation failures */}
       {errorMsg && (
-        <div className="flex items-center justify-between bg-neg-bg border border-neg/30 px-4 py-3 rounded-lg">
+        <div className="flex items-center justify-between bg-neg-bg border border-neg/30 px-4 py-3 rounded-md">
           <p className="text-sm text-neg">{errorMsg}</p>
           <button
             onClick={() => setErrorMsg(null)}
@@ -258,14 +259,14 @@ const AlertsPage = () => {
 
       {/* Error state */}
       {pageState.status === 'error' && (
-        <div className="bg-white rounded-xl shadow p-8 text-center space-y-2">
+        <div className="bg-surface rounded-lg shadow-panel p-8 text-center space-y-2">
           <p className="text-sm font-medium text-neg">{pageState.message}</p>
         </div>
       )}
 
       {/* Empty state */}
       {pageState.status === 'empty' && (
-        <div className="bg-white rounded-xl shadow p-8 text-center space-y-2">
+        <div className="bg-surface rounded-lg shadow-panel p-8 text-center space-y-2">
           <p className="text-base font-semibold text-ink-2">No alerts</p>
           <p className="text-sm text-ink-3">
             You are all caught up. Alerts will appear here when your menu data has something worth

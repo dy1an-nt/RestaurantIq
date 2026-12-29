@@ -96,8 +96,8 @@ const jobStatusTone = (status: string): 'green' | 'gray' | 'yellow' | 'red' => {
 // ---------- shared UI primitives -------------------------------------------
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="bg-white rounded-xl shadow p-6 space-y-4">
-    <h2 className="text-lg font-semibold text-ink">{title}</h2>
+  <div className="bg-surface rounded-lg shadow-panel p-6 space-y-4">
+    <h2 className="text-base font-semibold text-ink">{title}</h2>
     {children}
   </div>
 );
@@ -110,16 +110,16 @@ const Pill = ({ tone, children }: { tone: 'green' | 'gray' | 'yellow' | 'red'; c
     red: 'bg-neg-bg text-neg',
   };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${tones[tone]}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium ${tones[tone]}`}>
       {children}
     </span>
   );
 };
 
 const StatTile = ({ label, value }: { label: string; value: string | number }) => (
-  <div className="bg-canvas rounded-lg p-4 space-y-1">
-    <div className="text-xs text-ink-3 font-medium uppercase tracking-wide">{label}</div>
-    <div className="text-2xl font-bold text-ink">{value}</div>
+  <div>
+    <div className="text-sm text-ink-3">{label}</div>
+    <div className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink tnum">{value}</div>
   </div>
 );
 
@@ -169,7 +169,7 @@ const SchedulerSection = ({ scheduler }: { scheduler: SchedulerInfo }) => (
 
 const MetricsSection = ({ metrics }: { metrics: MetricsSummary }) => (
   <Card title="Metrics Overview">
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-6">
       <StatTile label="Total syncs" value={metrics.total_syncs} />
       <StatTile label="Successful" value={metrics.successful_syncs} />
       <StatTile label="Failed" value={metrics.failed_syncs} />
@@ -178,7 +178,7 @@ const MetricsSection = ({ metrics }: { metrics: MetricsSummary }) => (
       <StatTile label="Active syncs" value={metrics.active_sync_count} />
       <StatTile label="Total retries" value={metrics.retry_count} />
     </div>
-    <div className="border-t border-line-2 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+    <div className="border-t border-line-2 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-12 gap-y-2 text-sm">
       <div className="flex justify-between text-ink-2">
         <span>Last successful sync</span>
         <span className="text-ink" title={metrics.last_successful_sync_at ?? undefined}>
@@ -201,7 +201,7 @@ const ProviderHealthRow = ({ health, providerLabel }: { health: ProviderHealth; 
     (health.status === 'failed' || health.status === 'token_expired' || !!health.last_error);
 
   return (
-    <div className="rounded-lg border border-line-2 bg-canvas p-4 space-y-3">
+    <div className="rounded-md bg-canvas p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-ink">{providerLabel}</span>
@@ -228,7 +228,7 @@ const ProviderHealthRow = ({ health, providerLabel }: { health: ProviderHealth; 
       </div>
 
       {showFailureDetails && (
-        <div className="border-t border-line pt-3 space-y-1.5 text-xs">
+        <div className="border-t border-line pt-3 space-y-2 text-xs">
           {health.last_error && (
             <div className="text-neg break-words">{health.last_error}</div>
           )}
@@ -270,7 +270,7 @@ const RecentJobsSection = ({ jobs }: { jobs: RecentJob[] }) => (
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
-            <tr className="text-xs text-ink-3 uppercase tracking-wide border-b border-line-2">
+            <tr className="text-[13px] text-ink-2 border-b border-line whitespace-nowrap">
               <th className="text-left py-2 pr-4 font-medium">Provider</th>
               <th className="text-left py-2 pr-4 font-medium">Trigger</th>
               <th className="text-left py-2 pr-4 font-medium">Status</th>
@@ -280,20 +280,20 @@ const RecentJobsSection = ({ jobs }: { jobs: RecentJob[] }) => (
               <th className="text-left py-2 font-medium">Error</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-2">
+          <tbody className="divide-y divide-line whitespace-nowrap">
             {jobs.map((job) => (
               <tr key={job.id} className="hover:bg-canvas transition-colors">
-                <td className="py-2.5 pr-4 font-medium text-ink capitalize">{job.provider}</td>
-                <td className="py-2.5 pr-4 text-ink-2 capitalize">{job.trigger}</td>
+                <td className="py-2 pr-4 font-medium text-ink capitalize">{job.provider}</td>
+                <td className="py-2 pr-4 text-ink-2 capitalize">{job.trigger}</td>
                 <td className="py-2.5 pr-4">
-                  <Pill tone={jobStatusTone(job.status)}>{job.status}</Pill>
+                  <Pill tone={jobStatusTone(job.status)}>{job.status.replace(/_/g, ' ')}</Pill>
                 </td>
-                <td className="py-2.5 pr-4 text-ink-2" title={job.started_at ?? undefined}>
+                <td className="py-2 pr-4 text-ink-2" title={job.started_at ?? undefined}>
                   {relativeTime(job.started_at)}
                 </td>
-                <td className="py-2.5 pr-4 text-ink-2">{formatDuration(job.duration_ms)}</td>
-                <td className="py-2.5 pr-4 text-ink-2">{job.retry_count}</td>
-                <td className="py-2.5 text-neg text-xs max-w-xs truncate" title={job.last_error ?? undefined}>
+                <td className="py-2 pr-4 text-ink-2">{formatDuration(job.duration_ms)}</td>
+                <td className="py-2 pr-4 text-ink-2">{job.retry_count}</td>
+                <td className="py-2 text-neg text-xs max-w-xs truncate" title={job.last_error ?? undefined}>
                   {job.last_error ?? <span className="text-navy-200">—</span>}
                 </td>
               </tr>
@@ -357,10 +357,10 @@ const SyncHealth = () => {
     return (
       <div className="max-w-3xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
-          <p className="text-sm text-ink-3 mt-1">Real-time visibility into integration sync jobs and scheduler state.</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Sync Health</h1>
+          <p className="mt-1 text-sm text-ink-3">Real-time visibility into integration sync jobs and scheduler state.</p>
         </div>
-        <div className="bg-neg-bg border border-neg/30 rounded-xl p-6 text-sm text-neg">
+        <div className="bg-neg-bg border border-neg/30 rounded-md p-6 text-sm text-neg">
           {error}
         </div>
       </div>
@@ -371,7 +371,7 @@ const SyncHealth = () => {
     return (
       <div className="max-w-3xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Sync Health</h1>
         </div>
         <div className="p-8 text-sm text-ink-3">No sync data available yet.</div>
       </div>
@@ -382,8 +382,8 @@ const SyncHealth = () => {
     <div className="max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Sync Health</h1>
-          <p className="text-sm text-ink-3 mt-1">Real-time visibility into integration sync jobs and scheduler state. Auto-refreshes every 30s.</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Sync Health</h1>
+          <p className="mt-1 text-sm text-ink-3">Real-time visibility into integration sync jobs and scheduler state. Auto-refreshes every 30s.</p>
         </div>
       </div>
 

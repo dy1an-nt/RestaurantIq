@@ -4,7 +4,7 @@
  *
  * Usage:
  *   <Icon name="dashboard" className="text-navy-700" />
- *   <Icon name="arrowUp" size={14} strokeWidth={2} />
+ *   <Icon name="arrowUp" size={16} />
  *
  * Old emoji → new icon mapping:
  *   📊 Dashboard → "dashboard"      📈 Analytics → "analytics"
@@ -21,7 +21,8 @@ export type IconName =
   | 'integrations' | 'sync' | 'signout' | 'star' | 'attention' | 'arrowUp'
   | 'arrowDown' | 'flat' | 'search' | 'chevron' | 'calendar' | 'bell'
   | 'filter' | 'download' | 'check' | 'dot' | 'mail' | 'lock' | 'store'
-  | 'chat' | 'advisor' | 'channels' | 'close' | 'undo' | 'play' | 'pause';
+  | 'chat' | 'advisor' | 'channels' | 'close' | 'undo' | 'play' | 'pause'
+  | 'settings' | 'trash' | 'send' | 'copy' | 'edit';
 
 const PATHS: Record<IconName, JSX.Element> = {
   dashboard: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M8 15.5v-3M12 15.5v-6M16 15.5v-4.5" /></>,
@@ -55,6 +56,11 @@ const PATHS: Record<IconName, JSX.Element> = {
   close: <><path d="m6 6 12 12M18 6 6 18" /></>,
   undo: <><path d="M8 6 4.5 9.5 8 13" /><path d="M4.5 9.5h9a6 6 0 0 1 0 12H9" /></>,
   play: <><path d="m8 5 10 7-10 7V5Z" /></>,
+  settings: <><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9" /><circle cx="15" cy="7.5" r="2" /><circle cx="9" cy="16.5" r="2" /></>,
+  trash: <><path d="M4.5 7h15M9 7V4.5h6V7M18 7l-.8 12.5H6.8L6 7" /></>,
+  send: <><path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6Z" /></>,
+  copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></>,
+  edit: <><path d="M4.5 19.5h4L19 9l-4-4L4.5 15.5v4Z" /><path d="m12.5 7.5 4 4" /></>,
   pause: <><path d="M9 5.5v13M15 5.5v13" /></>,
 };
 

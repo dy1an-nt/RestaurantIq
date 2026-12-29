@@ -114,28 +114,29 @@ const AlertsBanner = () => {
     }
   };
 
-  // The dashboard already leads with the top alert, so the banner would repeat
-  // it. Checked after the effect above so browser notifications still fire.
-  if (pathname === '/' || dismissed || unreadCount === 0) return null;
+  // The dashboard leads with the top alert and the alerts page lists them all,
+  // so the banner would repeat either one. Checked after the effect above so
+  // browser notifications still fire.
+  if (pathname === '/' || pathname === '/alerts' || dismissed || unreadCount === 0) return null;
 
   return (
-    <div className="mb-6 bg-surface shadow-panel px-4 py-3 rounded-2xl">
+    <div className="mb-6 bg-surface shadow-panel px-4 py-3 rounded-lg">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="flex items-center gap-3 text-sm font-medium text-ink">
           <span className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0" aria-hidden="true" />
-          You have {unreadCount} unread alert{unreadCount !== 1 ? 's' : ''} &mdash; review your menu performance.
+          You have {unreadCount} unread alert{unreadCount !== 1 ? 's' : ''}
         </span>
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => navigate('/alerts')}
-            className="px-3.5 py-2 bg-navy-700 text-white text-[13px] font-medium rounded-lg hover:bg-navy-800 transition-colors"
+            className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors"
           >
             View alerts
           </button>
           <button
             onClick={handleDismissAll}
             disabled={isDismissing}
-            className="px-3.5 py-2 bg-navy-50 text-navy-700 text-[13px] font-medium rounded-lg hover:bg-navy-100 transition-colors disabled:opacity-50"
+            className="px-4 py-2 bg-navy-50 text-navy-700 text-sm font-medium rounded-md hover:bg-navy-100 transition-colors disabled:opacity-50"
           >
             {isDismissing ? 'Dismissing…' : 'Dismiss all'}
           </button>

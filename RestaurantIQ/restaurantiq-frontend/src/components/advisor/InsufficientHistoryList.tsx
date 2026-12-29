@@ -11,7 +11,7 @@ export default function InsufficientHistoryList({ items }: Props) {
   if (items.length === 0) return null;
 
   return (
-    <div className="mt-4 rounded-xl border border-line bg-white overflow-hidden">
+    <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
       <button
         onClick={() => setOpen(!open)}
         className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-ink-2 hover:bg-canvas transition-colors"
@@ -22,7 +22,7 @@ export default function InsufficientHistoryList({ items }: Props) {
       {open && (
         <div className="border-t border-line-2 divide-y divide-line-2">
           {items.map((item) => (
-            <div key={item.menu_item_id} className="flex items-center justify-between px-4 py-2.5 text-sm">
+            <div key={item.menu_item_id} className="flex items-center justify-between px-4 py-2 text-sm">
               <span className="text-ink-2">{item.name}</span>
               <span className="text-ink-3 text-xs">{item.days_of_data} day{item.days_of_data !== 1 ? 's' : ''} of data (need 14+)</span>
             </div>

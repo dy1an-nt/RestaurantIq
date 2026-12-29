@@ -25,7 +25,6 @@ describe('normalizeCatalogItem', () => {
       name: 'Smash Burger',
       category: 'Mains',
       price_cents: 1295,
-      cost_cents: 0, // DoorDash never supplies cost — operator fills it in later
       source: 'doordash',
       external_id: 'dd-burger',
     });

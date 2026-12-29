@@ -123,15 +123,15 @@ export default function Chat() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-120px)] gap-4">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100vh-200px)] lg:min-h-[480px] gap-4">
       {/* Sidebar */}
-      <div className="w-64 flex-shrink-0 flex flex-col bg-white rounded-xl border border-line overflow-hidden">
+      <div className="lg:w-64 max-h-60 lg:max-h-none flex-shrink-0 flex flex-col bg-surface rounded-lg shadow-panel overflow-hidden">
         <div className="p-3 border-b border-line-2">
           <button
             onClick={handleNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-navy-700 text-white text-sm font-semibold hover:bg-navy-800 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors"
           >
-            <Icon name="chat" size={15} />
+            <Icon name="chat" size={16} />
             New Chat
           </button>
         </div>
@@ -139,36 +139,38 @@ export default function Chat() {
           {loadingConvs ? (
             <div className="p-4 space-y-2">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-10 bg-navy-50 rounded-lg animate-pulse" />
+                <div key={i} className="h-10 bg-navy-50 rounded-md animate-pulse" />
               ))}
             </div>
           ) : conversations.length === 0 ? (
             <p className="p-4 text-xs text-ink-3 text-center">
-              No conversations yet — start a new chat
+              No conversations yet. Start a new chat.
             </p>
           ) : (
             <ul className="p-2 space-y-0.5">
               {conversations.map((conv) => (
-                <li key={conv.id}>
+                <li
+                  key={conv.id}
+                  className={`flex items-center rounded-md transition-colors ${
+                    activeId === conv.id ? 'bg-navy-50 text-navy-700' : 'hover:bg-canvas text-ink-2'
+                  }`}
+                >
                   <button
+                    type="button"
                     onClick={() => selectConversation(conv.id)}
-                    className={`group w-full flex items-start gap-2 px-3 py-2 rounded-lg text-left transition-colors ${
-                      activeId === conv.id ? 'bg-navy-50 text-navy-700' : 'hover:bg-canvas text-ink-2'
-                    }`}
+                    aria-current={activeId === conv.id ? 'true' : undefined}
+                    className="flex-1 min-w-0 rounded-md px-3 py-2 text-left"
                   >
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-xs font-medium truncate">{conv.title}</span>
-                      <span className="block text-[11px] text-ink-3 mt-0.5">{relativeTime(conv.updated_at)}</span>
-                    </span>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDelete(conv.id); }}
-                      className="opacity-0 group-hover:opacity-100 mt-0.5 text-navy-200 hover:text-neg transition-all flex-shrink-0"
-                      aria-label="Delete"
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
-                      </svg>
-                    </button>
+                    <span className="block text-sm font-medium truncate">{conv.title}</span>
+                    <span className="block text-xs text-ink-3 mt-0.5">{relativeTime(conv.updated_at)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(conv.id)}
+                    className="flex-shrink-0 mr-1 p-2 rounded text-ink-3 hover:text-neg transition-colors"
+                    aria-label={`Delete ${conv.title}`}
+                  >
+                    <Icon name="trash" size={16} />
                   </button>
                 </li>
               ))}
@@ -178,11 +180,11 @@ export default function Chat() {
       </div>
 
       {/* Main area */}
-      <div className="flex-1 flex flex-col bg-white rounded-xl border border-line overflow-hidden min-w-0">
+      <div className="flex-1 min-h-[480px] lg:min-h-0 flex flex-col bg-surface rounded-lg shadow-panel overflow-hidden min-w-0">
         {!activeId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-            <Icon name="chat" size={40} className="text-navy-200 mb-3" />
-            <p className="text-sm text-ink-3 font-medium">Select a conversation or start a new one</p>
+            <Icon name="chat" size={24} className="text-navy-200 mb-3" />
+            <p className="text-sm text-ink-3">Select a conversation or start a new one</p>
           </div>
         ) : (
           <>
@@ -211,7 +213,7 @@ export default function Chat() {
             <DailyCapBanner />
 
             {error && (
-              <div className="mx-4 mt-2 px-3 py-2 rounded-lg bg-neg-bg text-xs text-neg">{error}</div>
+              <div className="mx-4 mt-2 px-3 py-2 rounded-md bg-neg-bg text-xs text-neg">{error}</div>
             )}
 
             {loadingMsgs ? (

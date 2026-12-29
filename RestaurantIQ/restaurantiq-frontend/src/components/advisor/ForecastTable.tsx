@@ -17,16 +17,16 @@ export default function ForecastTable({ items }: Props) {
   if (items.length === 0) return null;
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="min-w-full text-sm">
-        <thead className="bg-canvas text-xs text-ink-3 uppercase tracking-wide">
+    <div className="overflow-x-auto bg-surface rounded-lg shadow-panel">
+      <table className="min-w-full text-sm [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6">
+        <thead className="bg-navy-50 text-[13px] text-ink-2 whitespace-nowrap">
           <tr>
-            <th className="px-4 py-3 text-left font-semibold">Item</th>
-            <th className="px-4 py-3 text-left font-semibold">Category</th>
-            <th className="px-4 py-3 text-right font-semibold">Projected (next 7d)</th>
-            <th className="px-4 py-3 text-right font-semibold">Actual (last 7d)</th>
-            <th className="px-4 py-3 text-right font-semibold">Change</th>
-            <th className="px-4 py-3 text-center font-semibold">
+            <th className="px-4 py-3 text-left font-medium">Item</th>
+            <th className="px-4 py-3 text-left font-medium">Category</th>
+            <th className="px-4 py-3 text-right font-medium">Projected (next 7d)</th>
+            <th className="px-4 py-3 text-right font-medium">Actual (last 7d)</th>
+            <th className="px-4 py-3 text-right font-medium">Change</th>
+            <th className="px-4 py-3 text-left font-medium">
               <span className="inline-flex items-center gap-1">
                 Confidence
                 <InfoTooltip
@@ -37,26 +37,26 @@ export default function ForecastTable({ items }: Props) {
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line-2 bg-white">
+        <tbody className="divide-y divide-line whitespace-nowrap">
           {items.map((item) => (
             <tr key={item.menu_item_id} className="hover:bg-canvas transition-colors">
               <td className="px-4 py-3 font-medium text-ink">{item.name}</td>
               <td className="px-4 py-3 text-ink-3">{item.category}</td>
-              <td className="px-4 py-3 text-right">
+              <td className="px-4 py-3 text-right tnum">
                 <span className="font-semibold text-ink">{item.projected_units_next_7d}</span>
-                <span className="text-ink-3 ml-1 text-xs">
+                <span className="block text-ink-3 text-[13px]">
                   {formatCents(item.projected_revenue_next_7d_cents)}
                 </span>
               </td>
-              <td className="px-4 py-3 text-right">
+              <td className="px-4 py-3 text-right tnum">
                 <span className="text-ink-2">{item.actual_units_last_7d}</span>
-                <span className="text-ink-3 ml-1 text-xs">
+                <span className="block text-ink-3 text-[13px]">
                   {formatCents(item.actual_revenue_last_7d_cents)}
                 </span>
               </td>
-              <td className="px-4 py-3 text-right">
+              <td className="px-4 py-3 text-right tnum">
                 <span
-                  className={`inline-flex items-center gap-0.5 font-semibold ${
+                  className={`inline-flex items-center gap-1 font-medium ${
                     item.trend_direction === 'up'
                       ? 'text-pos'
                       : item.trend_direction === 'down'
@@ -66,14 +66,13 @@ export default function ForecastTable({ items }: Props) {
                 >
                   <Icon
                     name={item.trend_direction === 'up' ? 'arrowUp' : item.trend_direction === 'down' ? 'arrowDown' : 'flat'}
-                    size={13}
-                    strokeWidth={2.5}
+                    size={16}
                   />
                   {item.percent_change > 0 ? '+' : ''}{item.percent_change}%
                 </span>
               </td>
-              <td className="px-4 py-3 text-center">
-                <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${confidenceBadge[item.confidence]}`}>
+              <td className="px-4 py-3 text-left">
+                <span className={`inline-flex px-2 py-0.5 rounded-sm text-xs font-medium capitalize ${confidenceBadge[item.confidence]}`}>
                   {item.confidence}
                 </span>
               </td>

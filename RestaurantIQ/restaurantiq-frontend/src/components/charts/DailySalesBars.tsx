@@ -53,14 +53,14 @@ const DailySalesBars = ({ data, from, to }: Props) => {
               className="group flex-1 h-full flex items-end"
             >
               <div
-                className={`w-full rounded-t-[5px] transition-opacity group-hover:opacity-75 ${isWeekend ? 'bg-accent' : 'bg-navy-200/70'}`}
+                className={`w-full rounded-t-sm transition-opacity group-hover:opacity-75 ${isWeekend ? 'bg-accent' : 'bg-navy-200/70'}`}
                 style={{ height: `${(100 * cents) / max}%` }}
               />
             </div>
           );
         })}
       </div>
-      <figcaption className="mt-3 flex justify-between text-[12px] text-ink-3">
+      <figcaption className="mt-3 flex justify-between text-xs text-ink-3">
         <span>{formatDay(toUtc(from))}</span>
         <span>{formatDay(toUtc(to))}</span>
       </figcaption>

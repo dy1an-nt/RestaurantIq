@@ -20,15 +20,15 @@ export default function DailyCapBanner() {
 
   if (pct >= 1) {
     return (
-      <div className="mx-4 mt-2 px-3 py-2 rounded-lg bg-neg-bg border border-neg/30 text-xs text-neg font-medium">
-        Daily limit reached — resets at midnight UTC
+      <div className="mx-4 mt-2 px-3 py-2 rounded-md bg-neg-bg border border-neg/30 text-xs text-neg font-medium">
+        Daily limit reached. Resets at midnight UTC
       </div>
     );
   }
 
   if (pct >= 0.8) {
     return (
-      <div className="mx-4 mt-2 px-3 py-2 rounded-lg bg-warn-bg border border-warn/30 text-xs text-warn">
+      <div className="mx-4 mt-2 px-3 py-2 rounded-md bg-warn-bg border border-warn/30 text-xs text-warn">
         {messages_today} of {daily_cap} messages used today
       </div>
     );
