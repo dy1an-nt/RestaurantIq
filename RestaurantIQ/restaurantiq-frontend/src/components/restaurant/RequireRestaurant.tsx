@@ -21,7 +21,7 @@ const RequireRestaurant: React.FC<{ children: React.ReactNode }> = ({ children }
         <button
           type="button"
           onClick={() => void refresh()}
-          className="mt-3 px-4 py-2 rounded-lg bg-navy-700 text-white font-bold"
+          className="mt-3 px-4 py-2 rounded-md bg-navy-700 text-white font-medium"
         >
           Try again
         </button>

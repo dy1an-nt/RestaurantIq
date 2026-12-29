@@ -164,7 +164,7 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-item-title"
-        className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 space-y-5"
+        className="bg-surface rounded-xl shadow-shot w-full max-w-md mx-4 p-6 space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="edit-item-title" className="text-lg font-semibold text-ink">

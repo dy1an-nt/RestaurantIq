@@ -45,8 +45,8 @@ const STATUS_DISPLAY: Record<SyncStatus, { tone: 'green' | 'gray' | 'yellow' | '
 };
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="bg-white rounded-xl shadow p-6 space-y-4">
-    <h2 className="text-lg font-semibold text-ink">{title}</h2>
+  <div className="bg-surface rounded-lg shadow-panel p-6 space-y-4">
+    <h2 className="text-base font-semibold text-ink">{title}</h2>
     {children}
   </div>
 );
@@ -58,7 +58,7 @@ const Pill = ({ tone, children }: { tone: 'green' | 'gray' | 'yellow' | 'red'; c
     yellow: 'bg-warn-bg text-warn',
     red: 'bg-neg-bg text-neg',
   };
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium ${tones[tone]}`}>{children}</span>;
 };
 
 /**
@@ -217,7 +217,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
       </div>
 
       {connected && config.health && (
-        <div className="rounded-md bg-canvas border border-line-2 p-3 space-y-1.5 text-sm">
+        <div className="rounded-md bg-canvas p-4 space-y-2 text-sm">
           <div className="flex items-center justify-between">
             <span className="text-ink-2">Sync health</span>
             <Pill tone={STATUS_DISPLAY[config.health.status].tone}>
@@ -242,7 +242,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
             </div>
           )}
           <p className="text-xs text-ink-3 pt-1">
-            Syncs run automatically in the background — no need to press a button.
+            Syncs run automatically in the background, so there is no need to press a button.
           </p>
         </div>
       )}
@@ -301,12 +301,12 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
       </form>
 
       <div className="border-t border-line-2 pt-4 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-medium text-ink">Pull catalog + orders</div>
+            <div className="text-sm font-medium text-ink">Pull catalog and orders</div>
             <div className="text-xs text-ink-3">Refreshes menu items, orders, and the last 30 days of summaries.</div>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-start sm:items-end gap-1 flex-shrink-0">
             <button
               onClick={handleSync}
               disabled={syncBusy || !connected}
@@ -424,8 +424,8 @@ const Integrations = () => {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-ink">Integrations</h1>
-        <p className="text-sm text-ink-3 mt-1">Connect a POS or delivery app to start pulling live menu and order data.</p>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Integrations</h1>
+        <p className="mt-1 text-sm text-ink-3">Connect a POS or delivery app to start pulling live menu and order data.</p>
       </div>
 
       <IntegrationCard config={squareConfig} />

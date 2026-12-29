@@ -58,7 +58,7 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
         <CartesianGrid stroke="#eef0f3" vertical={false} />
         <XAxis
           dataKey="label"
-          tick={{ fontSize: 11, fill: '#76808f', fontWeight: 600 }}
+          tick={{ fontSize: 12, fill: '#667080' }}
           tickLine={false}
           axisLine={false}
           interval="equidistantPreserveStart" // as many dates as fit, phone to desktop
@@ -66,7 +66,7 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
         />
         <YAxis
           tickFormatter={(value: number) => formatCompactDollars(value)}
-          tick={{ fontSize: 11, fill: '#76808f', fontWeight: 600 }}
+          tick={{ fontSize: 12, fill: '#667080' }}
           tickLine={false}
           axisLine={false}
           width={56}
@@ -77,7 +77,7 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
             return [dollars, 'Revenue'];
           }}
           labelStyle={{ color: '#1f2733', fontWeight: 600 }}
-          contentStyle={{ borderRadius: '10px', border: '1px solid #e4e7ec', fontSize: '13px' }}
+          contentStyle={{ borderRadius: '8px', border: '1px solid #e4e7ec', fontSize: '13px' }}
         />
         <Area
           type="monotone"

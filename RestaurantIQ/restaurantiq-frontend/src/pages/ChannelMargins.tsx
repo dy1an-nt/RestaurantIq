@@ -107,9 +107,9 @@ const SummaryCard = ({
   sub?: string;
   valueClass?: string;
 }) => (
-  <div className="bg-surface border border-line rounded px-5 py-4">
-    <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-3">{label}</p>
-    <p className={`text-2xl font-extrabold mt-1 tracking-tighter ${valueClass ?? 'text-ink'}`}>
+  <div className="bg-surface rounded-lg shadow-panel px-6 py-4">
+    <p className="text-sm text-ink-2">{label}</p>
+    <p className={`text-2xl font-semibold mt-1 tracking-[-0.02em] tnum ${valueClass ?? 'text-ink'}`}>
       {value}
     </p>
     {sub && <p className="text-xs text-ink-3 mt-0.5">{sub}</p>}
@@ -184,8 +184,8 @@ const SettingsPanel = ({ settings, onSaved }: SettingsPanelProps) => {
   };
 
   return (
-    <div className="bg-surface border border-line rounded px-6 py-5">
-      <h2 className="text-base font-bold text-ink mb-1">DoorDash Commission Settings</h2>
+    <div className="bg-surface rounded-lg shadow-panel px-6 py-6">
+      <h2 className="text-base font-semibold text-ink mb-1">DoorDash Commission Settings</h2>
       <p className="text-[13px] text-ink-3 mb-4">
         These values are used to compute true delivery-channel margin for every item.
       </p>
@@ -202,7 +202,7 @@ const SettingsPanel = ({ settings, onSaved }: SettingsPanelProps) => {
             step="0.1"
             value={commissionPct}
             onChange={(e) => { setCommissionPct(e.target.value); setSaveOk(false); }}
-            className="mt-1 block w-32 px-3 py-2 border border-line rounded-sm text-sm focus:ring-navy-700 focus:border-navy-700"
+            className="mt-1 block w-32 px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-700 focus:border-navy-700"
           />
         </div>
         <div>
@@ -217,25 +217,25 @@ const SettingsPanel = ({ settings, onSaved }: SettingsPanelProps) => {
             step="0.01"
             value={flatFeeDollars}
             onChange={(e) => { setFlatFeeDollars(e.target.value); setSaveOk(false); }}
-            className="mt-1 block w-32 px-3 py-2 border border-line rounded-sm text-sm focus:ring-navy-700 focus:border-navy-700"
+            className="mt-1 block w-32 px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-700 focus:border-navy-700"
           />
         </div>
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-4 py-2 bg-navy-700 text-white text-sm font-bold rounded-sm hover:bg-navy-800 disabled:opacity-50 transition-colors"
+          className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 disabled:opacity-50 transition-colors"
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
       {saveError && (
-        <p className="mt-3 text-sm text-neg bg-neg-bg border border-neg/20 rounded-sm px-3 py-2">
+        <p className="mt-3 text-sm text-neg bg-neg-bg border border-neg/20 rounded-md px-3 py-2">
           {saveError}
         </p>
       )}
       {saveOk && (
-        <p className="mt-3 text-sm text-pos bg-pos-bg border border-pos/20 rounded-sm px-3 py-2">
-          Settings saved — margins recalculated.
+        <p className="mt-3 text-sm text-pos bg-pos-bg border border-pos/20 rounded-md px-3 py-2">
+          Settings saved. Margins recalculated.
         </p>
       )}
     </div>
@@ -260,8 +260,15 @@ const ChannelBarChart = ({ items }: { items: ChartItem[] }) => {
     'Delivery': item.delivery ?? undefined,
   }));
 
+  // Even steps that always include 0%. The floor drops below zero only when an
+  // item loses money, and the step widens so a very large loss stays readable.
+  const lowest = Math.min(0, ...items.slice(0, 12).flatMap((i) => [i.in_house ?? 0, i.delivery ?? 0]));
+  const step = [25, 50, 100, 250, 500, 1000].find((s) => (100 - lowest) / s <= 7) ?? 5000;
+  const floor = Math.floor(lowest / step) * step;
+  const ticks = Array.from({ length: Math.floor((100 - floor) / step) + 1 }, (_, i) => floor + i * step);
+
   return (
-    <ResponsiveContainer width="100%" height={320}>
+    <ResponsiveContainer width="100%" height={352}>
       <BarChart
         data={chartData}
         margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
@@ -270,18 +277,19 @@ const ChannelBarChart = ({ items }: { items: ChartItem[] }) => {
       >
         <XAxis
           dataKey="name"
-          tick={{ fontSize: 11, fill: '#76808f', fontWeight: 600 }}
+          tick={{ fontSize: 12, fill: '#667080' }}
           tickLine={false}
           axisLine={false}
           interval={0}
-          angle={-30}
+          angle={-45}
           textAnchor="end"
-          height={56}
+          height={88}
         />
         <YAxis
-          domain={[(dataMin: number) => Math.min(0, dataMin), 100]}
-          tickFormatter={(v: number) => `${v}%`}
-          tick={{ fontSize: 11, fill: '#76808f', fontWeight: 600 }}
+          domain={[floor, 100]}
+          ticks={ticks}
+          tickFormatter={(v: number) => `${Math.round(v)}%`}
+          tick={{ fontSize: 12, fill: '#667080' }}
           tickLine={false}
           axisLine={false}
           width={40}
@@ -292,19 +300,21 @@ const ChannelBarChart = ({ items }: { items: ChartItem[] }) => {
             return [Number.isFinite(pct) ? `${pct.toFixed(1)}%` : '—', String(name)];
           }}
           contentStyle={{
-            borderRadius: '10px',
+            borderRadius: '8px',
             border: '1px solid #e4e7ec',
             fontSize: '13px',
           }}
           labelStyle={{ color: '#1f2733', fontWeight: 600 }}
         />
         <Legend
+          itemSorter={null}
+          align="left"
           iconType="square"
           iconSize={10}
           wrapperStyle={{ fontSize: '12px', paddingTop: '4px' }}
         />
         <Bar dataKey="In-house" fill="#1e3a5f" radius={[3, 3, 0, 0]} />
-        <Bar dataKey="Delivery" fill="#9a7320" radius={[3, 3, 0, 0]} />
+        <Bar dataKey="Delivery" fill="#f26b21" radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -406,7 +416,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
     className?: string;
   }) => (
     <th
-      className={`px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide cursor-pointer select-none hover:text-ink whitespace-nowrap ${className ?? ''}`}
+      className={`px-4 py-3 text-[13px] font-medium text-ink-2 cursor-pointer select-none hover:text-ink whitespace-nowrap ${className ?? ''}`}
       onClick={() => handleSortClick(sortKeyValue)}
     >
       {label}
@@ -422,7 +432,7 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
 
   if (loading) {
     return (
-      <div className="max-w-5xl space-y-4">
+      <div className="space-y-4">
         <div className="animate-pulse bg-line rounded h-28" />
         <div className="animate-pulse bg-line rounded h-28" />
         <div className="animate-pulse bg-line rounded h-64" />
@@ -432,16 +442,16 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
 
   if (error) {
     return (
-      <div className="max-w-5xl space-y-6">
+      <div className="space-y-6">
         {!embedded && (
           <header>
-            <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Channel Margins</h1>
-            <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
-              In-house vs DoorDash — true margin after commission
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Channel Margins</h1>
+            <p className="mt-1 text-sm text-ink-3">
+              In-house and DoorDash margin after commission
             </p>
           </header>
         )}
-        <div className="rounded-sm bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
+        <div className="rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
           {error}
         </div>
       </div>
@@ -455,12 +465,12 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
 
   if (isEmpty) {
     return (
-      <div className="max-w-5xl space-y-6">
+      <div className="space-y-6">
         {!embedded && (
           <header>
-            <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Channel Margins</h1>
-            <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
-              In-house vs DoorDash — true margin after commission
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Channel Margins</h1>
+            <p className="mt-1 text-sm text-ink-3">
+              In-house and DoorDash margin after commission
             </p>
           </header>
         )}
@@ -500,13 +510,13 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
   }));
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="space-y-8">
       {/* Page header */}
       {!embedded && (
         <header>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Channel Margins</h1>
-          <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
-            In-house vs DoorDash — true margin after commission · Last 30 days
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Channel Margins</h1>
+          <p className="mt-1 text-sm text-ink-3">
+            In-house and DoorDash margin after commission · Last 30 days
           </p>
         </header>
       )}
@@ -532,9 +542,9 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
           valueClass="text-warn"
         />
         {summary.biggest_margin_gap_item ? (
-          <div className="bg-surface border border-line rounded px-5 py-4">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-3">Biggest gap item</p>
-            <p className="text-base font-extrabold mt-1 text-ink truncate" title={summary.biggest_margin_gap_item.name}>
+          <div className="bg-surface rounded-lg shadow-panel px-6 py-4">
+            <p className="text-sm text-ink-2">Biggest gap item</p>
+            <p className="text-base font-semibold mt-1 text-ink truncate" title={summary.biggest_margin_gap_item.name}>
               {summary.biggest_margin_gap_item.name}
             </p>
             <p className="text-xs text-warn mt-0.5">
@@ -555,50 +565,53 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
 
       {/* Grouped bar chart */}
       {sortedItems.length > 0 && (
-        <div className="bg-surface border border-line rounded px-6 py-5">
-          <h2 className="text-base font-bold text-ink mb-1">Margin by Item — In-house vs Delivery</h2>
+        <div className="bg-surface rounded-lg shadow-panel px-6 py-6">
+          <h2 className="text-base font-semibold text-ink mb-1">Margin by item, in-house and delivery</h2>
           <p className="text-[13px] text-ink-3 mb-4">
-            Navy = in-house margin %, amber = delivery margin % after DoorDash commission.
-            Sorted by gap descending by default.
+            Margin left after food cost, and after the DoorDash commission on delivery orders.
           </p>
-          <ChannelBarChart items={chartItems} />
+          <div className="overflow-x-auto">
+            <div className="min-w-[560px]">
+              <ChannelBarChart items={chartItems} />
+            </div>
+          </div>
         </div>
       )}
 
       {/* Per-item comparison table */}
       {sortedItems.length > 0 && (
-        <div className="bg-surface border border-line rounded overflow-hidden">
-          <div className="px-6 py-4 border-b border-line flex items-center justify-between">
+        <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
+          <div className="px-6 py-4 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-ink">Per-Item Channel Comparison</h2>
+              <h2 className="text-base font-semibold text-ink">Per-Item Channel Comparison</h2>
               <p className="text-[13px] text-ink-3 mt-0.5">
-                Click column headers to sort. Null values = no sales on that channel in 30d.
+                Select a column heading to sort. A dash means no sales on that channel in 30 days.
               </p>
             </div>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-navy-100 text-navy-700">
-              {sortedItems.length} items
+            <span className="flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium bg-navy-100 text-navy-700">
+              {sortedItems.length} item{sortedItems.length === 1 ? '' : 's'}
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full text-left [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6">
               <thead>
-                <tr className="bg-canvas">
+                <tr className="bg-navy-50 border-t border-line">
                   <SortHeader label="Item" sortKeyValue="name" className="text-left" />
-                  <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">
+                  <th className="px-4 py-3 text-right text-[13px] font-medium text-ink-2 whitespace-nowrap">
                     Price
                   </th>
-                  <SortHeader label="In-house %" sortKeyValue="in_house" />
-                  <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">
+                  <SortHeader label="In-house %" sortKeyValue="in_house" className="text-right" />
+                  <th className="px-4 py-3 text-right text-[13px] font-medium text-ink-2 whitespace-nowrap">
                     In-house units
                   </th>
-                  <SortHeader label="Delivery %" sortKeyValue="delivery" />
-                  <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">
+                  <SortHeader label="Delivery %" sortKeyValue="delivery" className="text-right" />
+                  <th className="px-4 py-3 text-right text-[13px] font-medium text-ink-2 whitespace-nowrap">
                     Delivery units
                   </th>
-                  <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">
+                  <th className="px-4 py-3 text-right text-[13px] font-medium text-ink-2 whitespace-nowrap">
                     Delivery tax
                   </th>
-                  <SortHeader label="Margin gap" sortKeyValue="gap" />
+                  <SortHeader label="Margin gap" sortKeyValue="gap" className="text-right" />
                 </tr>
               </thead>
               <tbody>
@@ -607,23 +620,23 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
                     <td className="px-4 py-3 text-sm font-semibold text-ink max-w-[180px] truncate" title={item.name}>
                       {item.name}
                     </td>
-                    <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
-                    <td className={`px-4 py-3 text-sm font-semibold ${item.in_house ? marginColorClass(item.in_house.margin_percent) : 'text-ink-3'}`}>
+                    <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
+                    <td className={`px-4 py-3 text-right text-sm tnum font-semibold ${item.in_house ? marginColorClass(item.in_house.margin_percent) : 'text-ink-3'}`}>
                       {item.in_house ? fmtPct(item.in_house.margin_percent) : '—'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-ink-2">
+                    <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">
                       {item.in_house ? item.in_house.units : '—'}
                     </td>
-                    <td className={`px-4 py-3 text-sm font-semibold ${item.delivery ? marginColorClass(item.delivery.margin_percent) : 'text-ink-3'}`}>
+                    <td className={`px-4 py-3 text-right text-sm tnum font-semibold ${item.delivery ? marginColorClass(item.delivery.margin_percent) : 'text-ink-3'}`}>
                       {item.delivery ? fmtPct(item.delivery.margin_percent) : '—'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-ink-2">
+                    <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">
                       {item.delivery ? item.delivery.units : '—'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-ink-2">
+                    <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">
                       {item.delivery ? formatCents(item.delivery.delivery_tax_cents) : '—'}
                     </td>
-                    <td className={`px-4 py-3 text-sm ${item.margin_gap_percent !== null ? gapColorClass(item.margin_gap_percent) : 'text-ink-3'}`}>
+                    <td className={`px-4 py-3 text-right text-sm tnum ${item.margin_gap_percent !== null ? gapColorClass(item.margin_gap_percent) : 'text-ink-3'}`}>
                       {item.margin_gap_percent !== null
                         ? `${item.margin_gap_percent > 0 ? '+' : ''}${fmtPct(item.margin_gap_percent)}`
                         : '—'}
@@ -638,33 +651,33 @@ const ChannelMargins = ({ embedded = false }: { embedded?: boolean }) => {
 
       {/* Missing cost items */}
       {missingCostItems.length > 0 && (
-        <div className="bg-surface border border-line rounded overflow-hidden">
-          <div className="px-6 py-4 border-b border-line flex items-center justify-between">
+        <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
+          <div className="px-6 py-4 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-ink">Missing Cost Items</h2>
+              <h2 className="text-base font-semibold text-ink">Missing Cost Items</h2>
               <p className="text-[13px] text-ink-3 mt-0.5">
                 Add item costs to include these in channel margin analysis.
               </p>
             </div>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-navy-50 text-ink-2">
-              {missingCostItems.length} items
+            <span className="flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium bg-navy-50 text-ink-2">
+              {missingCostItems.length} item{missingCostItems.length === 1 ? '' : 's'}
             </span>
           </div>
-          <table className="w-full text-left">
+          <table className="w-full text-left [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6">
             <thead>
-              <tr className="bg-canvas">
-                <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">Item</th>
-                <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">Price</th>
-                <th className="px-4 py-2 text-xs font-bold text-ink-3 uppercase tracking-wide">Status</th>
+              <tr className="bg-navy-50 border-t border-line">
+                <th className="px-4 py-3 text-[13px] font-medium text-ink-2 whitespace-nowrap">Item</th>
+                <th className="px-4 py-3 text-right text-[13px] font-medium text-ink-2 whitespace-nowrap">Price</th>
+                <th className="px-4 py-3 text-[13px] font-medium text-ink-2 whitespace-nowrap">Status</th>
               </tr>
             </thead>
             <tbody>
               {missingCostItems.map((item) => (
                 <tr key={item.id} className="border-t border-line hover:bg-canvas transition-colors">
                   <td className="px-4 py-3 text-sm font-semibold text-ink">{item.name}</td>
-                  <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
                   <td className="px-4 py-3">
-                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-warn-bg text-warn">
+                    <span className="flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium bg-warn-bg text-warn">
                       Cost missing
                     </span>
                   </td>

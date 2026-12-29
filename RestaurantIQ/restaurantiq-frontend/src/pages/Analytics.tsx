@@ -124,11 +124,11 @@ const Analytics = () => {
   }, [dashboard]);
 
   return (
-    <div className="max-w-5xl">
-      <div className="mb-[22px] flex flex-col sm:flex-row items-start justify-between gap-4">
+    <div>
+      <div className="mb-6 flex flex-col sm:flex-row items-start justify-between gap-4">
         <div>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Analytics</h1>
-          <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Analytics</h1>
+          <p className="mt-1 text-sm text-ink-3">
             Revenue · Top items · Busiest hours · {activeLabel}
           </p>
         </div>
@@ -139,64 +139,58 @@ const Analytics = () => {
       </div>
 
       {error && (
-        <div className="rounded-sm bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg mb-[18px]">
+        <div className="rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg mb-4">
           {error}
         </div>
       )}
 
       {!loading && !error && shortHistoryNote && (
-        <div className="rounded-sm bg-canvas border border-line px-4 py-3 text-sm text-ink-3 mb-[18px]">
+        <div className="rounded-md bg-canvas border border-line px-4 py-3 text-sm text-ink-3 mb-4">
           {shortHistoryNote}
         </div>
       )}
 
       {!loading && !error && dashboard && dashboard.revenueTrend.length === 0 && dashboard.topItems.length === 0 && dashboard.hourlyDistribution.length === 0 ? (
-        <div className="bg-surface border border-line rounded shadow-sm p-12 text-center">
-          <p className="text-xl font-extrabold text-ink">No analytics data yet</p>
+        <div className="bg-surface rounded-lg shadow-panel p-12 text-center">
+          <p className="text-xl font-semibold text-ink">No analytics data yet</p>
           <p className="text-sm text-ink-3 mt-2 max-w-md mx-auto">
             Sync your Square catalog and orders to start seeing revenue trends and top performers.
           </p>
           <Link
             to="/integrations"
-            className="inline-flex items-center mt-6 px-4 h-[46px] bg-navy-700 text-white text-sm font-bold rounded-[9px] hover:bg-navy-800 transition-colors"
+            className="inline-flex items-center mt-6 px-4 h-11 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors"
           >
             Go to Integrations
           </Link>
         </div>
       ) : (
-        <div className="grid gap-[18px]">
-          {/* Revenue Trend — full width */}
-          <div className="bg-surface border border-line rounded px-[22px] py-5">
-            <div className="flex items-baseline justify-between gap-3 mb-1.5">
-              <h2 className="text-base font-bold text-ink whitespace-nowrap inline-flex items-center gap-1.5">
-                Revenue Trend
-                <InfoTooltip text={`Daily menu-item revenue (quantity × item price) over the ${activeLabel.toLowerCase()}.`} />
-              </h2>
+        <div className="grid grid-cols-1 gap-6">
+          {/* The trend leads; top items sit beside it once there is room. */}
+          <div className="grid grid-cols-1 xl:grid-cols-[1.7fr_1fr] gap-6">
+            <div className="min-w-0 bg-surface rounded-lg shadow-panel p-6">
+              <div className="flex items-baseline justify-between gap-3 mb-2">
+                <h2 className="text-base font-semibold text-ink whitespace-nowrap inline-flex items-center gap-2">
+                  Revenue Trend
+                  <InfoTooltip text={`Daily menu-item revenue (quantity × item price) over the ${activeLabel.toLowerCase()}.`} />
+                </h2>
+              </div>
+              <RevenueTrendChart data={dashboard?.revenueTrend} loading={loading} />
             </div>
-            <div className="flex gap-4 my-2.5 text-xs font-semibold text-ink-2">
-              <span className="inline-flex items-center gap-[7px]">
-                <i className="inline-block w-[14px] h-[3px] rounded-sm bg-navy-700" /> This period
-              </span>
-            </div>
-            <RevenueTrendChart data={dashboard?.revenueTrend} loading={loading} />
-          </div>
-
-          {/* Top items | Busiest hours */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px]">
-            <div className="bg-surface border border-line rounded px-[22px] py-5">
-              <h2 className="text-base font-bold text-ink mb-1.5 inline-flex items-center gap-1.5">
+            <div className="bg-surface rounded-lg shadow-panel p-6">
+              <h2 className="text-base font-semibold text-ink mb-4 inline-flex items-center gap-2">
                 Top Items by Revenue
                 <InfoTooltip text={`Ranked by menu-item revenue (quantity × item price) over the ${activeLabel.toLowerCase()}.`} />
               </h2>
               <TopItemsChart data={dashboard?.topItems} loading={loading} />
             </div>
-            <div className="bg-surface border border-line rounded px-[22px] py-5">
-              <h2 className="text-base font-bold text-ink mb-1.5 inline-flex items-center gap-1.5">
-                Busiest Hours
-                <InfoTooltip text="Order volume and revenue by day and hour, using whole-order totals (which can include tax and tips), not item-level revenue." />
-              </h2>
-              <SalesHeatmap data={dashboard?.hourlyDistribution} loading={loading} />
-            </div>
+          </div>
+
+          <div className="bg-surface rounded-lg shadow-panel p-6">
+            <h2 className="text-base font-semibold text-ink mb-4 inline-flex items-center gap-2">
+              Busiest Hours
+              <InfoTooltip text="Order volume and revenue by day and hour, using whole-order totals (which can include tax and tips), not item-level revenue." />
+            </h2>
+            <SalesHeatmap data={dashboard?.hourlyDistribution} loading={loading} />
           </div>
         </div>
       )}

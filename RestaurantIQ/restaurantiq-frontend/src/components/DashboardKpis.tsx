@@ -35,7 +35,7 @@ interface FigureProps {
 
 const Figure = ({ label, value, tooltip, large = false }: FigureProps) => (
   <div>
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-2">
       <span className="text-sm font-medium text-ink-2">{label}</span>
       <InfoTooltip text={tooltip} label={`What is ${label}?`} />
     </div>
@@ -101,7 +101,7 @@ const DashboardKpis = () => {
           value={formatDollars(revenue)}
           tooltip="Menu-item sales (quantity × item price) over the last 30 days. May differ from your POS gross total, which can also include tax, tips, and discounts."
         />
-        <div className="flex lg:flex-col gap-x-10 gap-y-6">
+        <div className="flex lg:flex-col gap-x-8 gap-y-6">
           <Figure
             label="Total orders"
             value={orders.toLocaleString('en-US')}
@@ -114,10 +114,10 @@ const DashboardKpis = () => {
           />
         </div>
       </div>
-      <div className="lg:col-span-8 bg-surface rounded-2xl shadow-panel p-5 sm:p-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="lg:col-span-8 bg-surface rounded-lg shadow-panel p-4 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Daily sales</h2>
-          <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+          <span className="flex items-center gap-2 text-[13px] text-ink-3">
             <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm bg-accent" />
             Fridays and Saturdays
           </span>
