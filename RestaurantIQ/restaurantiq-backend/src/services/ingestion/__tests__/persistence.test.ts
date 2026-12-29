@@ -38,7 +38,6 @@ const menuRow = (over: Partial<MenuItemRow> = {}): MenuItemRow => ({
   name: 'Item',
   category: 'Mains',
   price_cents: 1000,
-  cost_cents: 0,
   source: 'doordash',
   external_id: 'ext-1',
   ...over,
