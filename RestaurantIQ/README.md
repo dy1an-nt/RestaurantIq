@@ -4,6 +4,6 @@ The public product overview, architecture summary, ownership statement, testing 
 
 Application packages:
 
-- [`restaurantiq-backend/`](restaurantiq-backend/): Express, TypeScript, PostgreSQL, Square, DoorDash, and Anthropic integrations
+- [`restaurantiq-backend/`](restaurantiq-backend/): Express, TypeScript, PostgreSQL, Square, and Anthropic integrations, with DoorDash planned
 - [`restaurantiq-frontend/`](restaurantiq-frontend/): React, Vite, Tailwind CSS, and Recharts
 - [`docs/`](docs/): architecture, operations, product constraints, and historical build notes
