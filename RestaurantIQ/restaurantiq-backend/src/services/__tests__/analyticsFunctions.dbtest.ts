@@ -171,6 +171,28 @@ describe('boundaries and types', () => {
     expect(await hourlySales(restaurantId)).toEqual([{ day: 0, hour: 3, revenue_cents: 1000, orders: 1 }]);
   });
 
+  it('rounds each line to a whole cent and keeps decimal units', async () => {
+    // Items sold by weight need a decimal column. The change is rolled back.
+    await db.query('ALTER TABLE order_items ALTER COLUMN quantity TYPE numeric(12,5)');
+    const { restaurantId, itemId } = await createTenant();
+    const orders = [order('square', FROM)];
+    const lines = [
+      [0.5, 999], // 499.5 rounds to 500, twice. Rounding the total would give 999.
+      [0.5, 999],
+      [1.005, 100], // Exactly 100.5, which floating point puts just below the half.
+    ].map(([quantity, unit_price_cents]) => ({
+      order_id: orders[0].id,
+      menu_item_id: itemId,
+      quantity,
+      unit_price_cents,
+    }));
+    await insertSales(restaurantId, orders, lines);
+
+    const { items } = await channelSales(restaurantId);
+    expect(items).toEqual([{ menu_item_id: itemId, source: 'square', units: 2.005, gross_cents: 1101 }]);
+    expect(aggregateChannelSales(orders, lines).items).toEqual(items);
+  });
+
   it('adds up cents past the 32-bit integer limit', async () => {
     const { restaurantId, itemId } = await createTenant();
     const orders = [order('square', FROM, 2_000_000_000), order('square', FROM, 2_000_000_000)];

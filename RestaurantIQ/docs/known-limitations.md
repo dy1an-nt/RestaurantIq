@@ -19,8 +19,8 @@
   is old.
 - **Most aggregation is computed app-side.** The dashboard heatmap and channel
   margins group raw orders in Postgres (migration 028). At 50,000 orders in 30
-  days they answered in about 40 ms on a laptop, one request at a time. That has
-  not been measured on hosted Supabase or under concurrent load. The time still
+  days they answered in about 40 and 55 ms on a laptop, one request at a time.
+  That has not been measured on hosted Supabase or under concurrent load. The time still
   grows with the restaurant's order count, because both read every order in the
   window. The other analytics read `daily_summaries` and add it up in Node.
   Numbers and method: [benchmark](benchmarks/aggregations/README.md).

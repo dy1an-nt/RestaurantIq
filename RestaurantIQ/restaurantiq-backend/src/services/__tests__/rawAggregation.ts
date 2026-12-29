@@ -4,6 +4,7 @@
  * functions against it on a real Postgres, and the in-memory fakes use it to
  * answer the same rpc() calls.
  */
+import { lineCents } from '../../lib/lineCents';
 import type { ChannelSales, HourlySales } from '../analyticsFunctions';
 
 type Row = Record<string, any>;
@@ -23,7 +24,7 @@ export function aggregateChannelSales(
     const key = `${line.menu_item_id}|${source}`;
     const row = items.get(key) ?? { menu_item_id: line.menu_item_id, source, units: 0, gross_cents: 0 };
     row.units += line.quantity;
-    row.gross_cents += line.quantity * line.unit_price_cents;
+    row.gross_cents += lineCents(line.quantity, line.unit_price_cents);
     items.set(key, row);
   }
   return {

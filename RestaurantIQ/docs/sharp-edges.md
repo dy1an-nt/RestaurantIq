@@ -23,6 +23,7 @@ block, add it to this list in the same PR. Paths are under
 | Get a usable provider access token before a sync | `ensureFreshToken(restaurant, provider)` with the provider's `TokenProvider` (`SQUARE_TOKENS`, `DOORDASH_TOKENS`). A new integration adds its own `TokenProvider` rather than its own refresh function | backend `services/ingestion/ensureFreshToken.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
+| Multiply a quantity by a price in cents | `lineCents(quantity, unitCents)`, which matches Postgres `round(quantity * cents)` | backend `lib/lineCents.ts` |
 | Read every row of a query that can pass 1,000 rows | `selectAllPaged(build)`, with an `.order()` that ends in a unique column | backend `lib/selectAllPaged.ts` |
 | Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
 | Show money | `formatCents` (exact), `formatDollars` (headline), `formatCompactDollars` (chart axes, "$1.2k"). Never divide cents by 100 in a component, except to fill an input box | frontend `lib/format.ts` |

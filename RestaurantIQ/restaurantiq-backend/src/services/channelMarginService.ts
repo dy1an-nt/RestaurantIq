@@ -1,6 +1,7 @@
 import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDaysAgo } from '../lib/dates';
+import { lineCents } from '../lib/lineCents';
 import { selectAllPaged } from '../lib/selectAllPaged';
 import type { ChannelSales } from './analyticsFunctions';
 
@@ -250,7 +251,8 @@ export function buildChannelMarginAnalysis(
     cur.units += units;
     cur.gross_cents += gross_cents;
     // cost_cents is guaranteed > 0 here (checked above)
-    cur.food_cost_cents += units * (menuItem.cost_cents as number);
+    // Units can be decimal, so the cost is rounded once, on the combined units.
+    cur.food_cost_cents = lineCents(cur.units, menuItem.cost_cents as number);
     agg.set(menu_item_id, cur);
   }
 

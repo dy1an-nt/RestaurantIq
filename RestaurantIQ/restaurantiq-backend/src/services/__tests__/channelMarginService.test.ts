@@ -251,6 +251,44 @@ describe('flat-fee allocation', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Decimal quantities (items sold by weight)
+// ---------------------------------------------------------------------------
+
+describe('decimal quantities', () => {
+  it('rounds food cost to a whole cent once per item and channel', () => {
+    const items = [item({ id: 'i1', cost_cents: 301 })];
+    // Two in-house sources, so the units are combined before the cost is rounded.
+    const orders = [order('o1', 'square'), order('o2', 'manual')];
+    const ois = [orderItem('o1', 'i1', 0.5, 1000), orderItem('o2', 'i1', 0.5, 1000)];
+
+    const row = analyze(items, orders, ois, 2000, 0).items[0].in_house!;
+
+    expect(row.units).toBe(1);
+    expect(row.gross_cents).toBe(1000);
+    expect(row.food_cost_cents).toBe(301); // Rounding per source would give 302.
+  });
+
+  it('rounds an exact half cent of food cost up, as Postgres does', () => {
+    const items = [item({ id: 'i1', cost_cents: 100 })];
+    const ois = [orderItem('o1', 'i1', 1.005, 1000)];
+
+    const row = analyze(items, [order('o1', 'square')], ois, 2000, 0).items[0].in_house!;
+
+    expect(row.food_cost_cents).toBe(101); // 100.5
+  });
+
+  it('never returns a fraction of a cent', () => {
+    const items = [item({ id: 'i1', cost_cents: 301 })];
+    const ois = [orderItem('o1', 'i1', 0.375, 999)];
+
+    const row = analyze(items, [order('o1', 'doordash')], ois, 2000, 0).items[0].delivery!;
+
+    expect(row.gross_cents).toBe(375); // 374.625
+    expect(row.food_cost_cents).toBe(113); // 112.875
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 4 & 5. cost_cents === 0 or null exclusion
 // ---------------------------------------------------------------------------
 

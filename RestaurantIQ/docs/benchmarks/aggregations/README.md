@@ -7,15 +7,20 @@ Milliseconds per request. Each cell shows run 1 / run 2, 60 requests per run.
 
 | Endpoint | Orders in 30 days | Median before | Median after | p95 before | p95 after | Median change |
 |---|---|---|---|---|---|---|
-| Channel margins | 1,000 | 23.7 / 21.2 | 11.9 / 10.0 | 27.5 / 25.5 | 23.4 / 10.8 | about 2x faster |
-| Channel margins | 10,000 | 212.9 / 192.5 | 17.0 / 16.6 | 256.1 / 208.8 | 22.1 / 19.1 | about 12x faster |
-| Channel margins | 50,000 | 1274.5 / 1272.7 | 42.8 / 41.7 | 1384.6 / 1623.6 | 49.7 / 45.1 | about 30x faster |
-| Dashboard | 1,000 | 21.4 / 18.7 | 18.2 / 16.4 | 31.0 / 23.8 | 31.9 / 19.0 | barely changed |
-| Dashboard | 10,000 | 50.5 / 45.9 | 23.2 / 20.8 | 56.4 / 58.6 | 33.6 / 22.9 | about 2x faster |
-| Dashboard | 50,000 | 367.5 / 369.2 | 40.3 / 39.7 | 405.7 / 408.4 | 49.4 / 49.8 | about 9x faster |
+| Channel margins | 1,000 | 23.7 / 21.2 | 11.3 / 11.2 | 27.5 / 25.5 | 13.0 / 15.6 | about 2x faster |
+| Channel margins | 10,000 | 212.9 / 192.5 | 18.9 / 18.9 | 256.1 / 208.8 | 21.4 / 20.7 | about 11x faster |
+| Channel margins | 50,000 | 1274.5 / 1272.7 | 52.7 / 53.2 | 1384.6 / 1623.6 | 57.8 / 61.6 | about 24x faster |
+| Dashboard | 1,000 | 21.4 / 18.7 | 18.7 / 18.7 | 31.0 / 23.8 | 23.8 / 20.5 | barely changed |
+| Dashboard | 10,000 | 50.5 / 45.9 | 21.9 / 22.1 | 56.4 / 58.6 | 24.0 / 24.4 | about 2x faster |
+| Dashboard | 50,000 | 367.5 / 369.2 | 39.0 / 38.9 | 405.7 / 408.4 | 42.6 / 46.7 | about 9x faster |
 
-At 1,000 orders the dashboard difference is about the size of the difference
-between two runs of the same code, and its p95 in run 1 was slightly worse.
+At 1,000 orders the dashboard is no faster than the better of the two "before"
+runs.
+
+`channel_sales` rounds each line to a whole cent with exact decimal math, so that
+items sold by weight add up correctly. An earlier version that used whole numbers
+only had medians of 42.8 / 41.7 ms at 50,000 orders, so the rounding costs about
+11 ms there.
 
 ## What "before" means
 
@@ -41,5 +46,4 @@ returned byte-identical responses, and the totals were checked against SQL.
   another at 50,000 orders, so network delay would matter. It was not measured.
 - Concurrent users.
 - A perfectly quiet machine. An unrelated MySQL container was restarting in all
-  four runs, and a second set of Supabase containers was up during the "after"
-  runs.
+  four runs.

@@ -34,6 +34,10 @@ BEGIN;
 -- One JSON value rather than rows, so PostgREST's row cap cannot cut off a
 -- restaurant with many menu items. order_items has no restaurant_id, so it is
 -- only reached through orders that belong to the restaurant.
+--
+-- Each line is rounded to a whole cent before it is added up, the same rule
+-- ingestion uses for daily_summaries. The numeric cast gives the same result
+-- whether quantity is an integer or a decimal column, and cannot overflow.
 CREATE OR REPLACE FUNCTION public.channel_sales(
   p_restaurant_id uuid,
   p_since         timestamptz
@@ -58,8 +62,8 @@ AS $$
   item_sales AS (
     SELECT oi.menu_item_id,
            s.source,
-           sum(oi.quantity)::bigint AS units,
-           sum(oi.quantity::bigint * oi.unit_price_cents)::bigint AS gross_cents
+           sum(oi.quantity) AS units,
+           sum(round(oi.quantity::numeric * oi.unit_price_cents))::bigint AS gross_cents
       FROM scoped s
       JOIN public.order_items oi ON oi.order_id = s.id
      WHERE oi.menu_item_id IS NOT NULL
