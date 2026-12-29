@@ -3,7 +3,7 @@
 --
 -- Each sync used to rebuild its oldest day from only part of that day's orders,
 -- so totals 30 or more days old were too low or missing (bug #21 in bugs.md).
--- orders and order_items were never affected, so this recalculates every
+-- That bug never touched orders or order_items, so this recalculates every
 -- (restaurant, item, UTC day) total from them.
 --
 -- The grouping matches recomputeRange() in services/ingestion/persistence.ts:
@@ -12,6 +12,12 @@
 --
 -- It deletes nothing. A summary row with no orders behind it, such as seeded
 -- data, stays as it is. Rows that are already correct are not rewritten.
+--
+-- Locking
+-- -------
+-- Summary writes wait until this finishes, and reads continue. Without the lock,
+-- a sync that saved new orders during the run could have its newer total
+-- replaced by one calculated before those orders existed.
 --
 -- Deploy order
 -- ------------
@@ -26,6 +32,8 @@
 -- Idempotent.
 
 BEGIN;
+
+LOCK TABLE public.daily_summaries IN SHARE ROW EXCLUSIVE MODE;
 
 INSERT INTO public.daily_summaries AS s
   (restaurant_id, menu_item_id, date, total_quantity, total_revenue_cents, total_orders)
