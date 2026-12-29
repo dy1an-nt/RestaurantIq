@@ -618,6 +618,132 @@ describe('refreshDailySummaries: coverage bootstrap / single-run / backdated top
   });
 });
 
+describe('refreshDailySummaries: a sync that runs partway through a day', () => {
+  // The clock is deliberately not midnight. At midnight the oldest day in the
+  // window is always whole, which hides any partial-day overwrite.
+  const NOW = new Date('2026-05-22T15:30:00.000Z');
+  const MENU_ITEM_ID = 'menu-item-1';
+
+  const dayBefore = (n: number, now: Date = NOW): string =>
+    new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+
+  /** One $10 sale at `time` UTC on `date`. */
+  function seedSale(date: string, time: string) {
+    const id = `o-${date}-${time}`;
+    db.__seed('orders', [
+      { id, restaurant_id: REST, source: 'square', total_cents: 1000, ordered_at: `${date}T${time}:00.000Z`, external_id: id },
+    ]);
+    db.__seed('order_items', [
+      { id: `${id}-oi`, order_id: id, menu_item_id: MENU_ITEM_ID, quantity: 1, unit_price_cents: 1000 },
+    ]);
+  }
+
+  function seedSummary(date: string, orders: number) {
+    db.__seed('daily_summaries', [
+      {
+        id: `ds-${date}`, restaurant_id: REST, menu_item_id: MENU_ITEM_ID, date,
+        total_quantity: orders, total_revenue_cents: orders * 1000, total_orders: orders,
+      },
+    ]);
+  }
+
+  const revenueByDate = (): Record<string, number> =>
+    Object.fromEntries(db.__rows('daily_summaries').map((s: any) => [s.date, s.total_revenue_cents]));
+
+  const seedCovered = () =>
+    db.__seed('restaurants', [{ id: REST, summaries_covered_from: dayBefore(90) }]);
+
+  it('keeps the whole total for the oldest day when sales fall on both sides of the sync time', async () => {
+    seedCovered();
+    seedSale(dayBefore(30), '09:00');
+    seedSale(dayBefore(30), '20:00');
+    seedSummary(dayBefore(30), 2);
+
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(revenueByDate()).toEqual({ [dayBefore(30)]: 2000 });
+  });
+
+  it('keeps the oldest day when all its sales were earlier than the sync time', async () => {
+    seedCovered();
+    seedSale(dayBefore(30), '09:00');
+    seedSummary(dayBefore(30), 1);
+    seedSale(dayBefore(5), '09:00');
+
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(revenueByDate()).toEqual({ [dayBefore(30)]: 1000, [dayBefore(5)]: 1000 });
+  });
+
+  it('keeps the oldest day when there are no later orders at all', async () => {
+    seedCovered();
+    seedSale(dayBefore(30), '09:00');
+    seedSummary(dayBefore(30), 1);
+
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(revenueByDate()).toEqual({ [dayBefore(30)]: 1000 });
+  });
+
+  it('still has every day after 45 days of daily syncs', async () => {
+    db.__seed('restaurants', [{ id: REST }]);
+    const expected: Record<string, number> = {};
+
+    for (let ago = 44; ago >= 0; ago--) {
+      const date = dayBefore(ago);
+      seedSale(date, '09:00');
+      seedSale(date, '14:00');
+      expected[date] = 2000;
+      await refreshDailySummaries(REST, {}, new Date(NOW.getTime() - ago * 86_400_000));
+    }
+
+    expect(revenueByDate()).toEqual(expected);
+  });
+
+  it('covers the first day of the 90-day bootstrap in full', async () => {
+    db.__seed('restaurants', [{ id: REST }]);
+    seedSale(dayBefore(90), '09:00');
+    seedSale(dayBefore(90), '20:00');
+
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(revenueByDate()).toEqual({ [dayBefore(90)]: 2000 });
+  });
+
+  it('does not cut the oldest day short when a backdated order triggers a top-up', async () => {
+    seedCovered();
+    seedSale(dayBefore(60), '12:00');
+    seedSale(dayBefore(31), '20:00');
+    seedSale(dayBefore(30), '09:00');
+    seedSale(dayBefore(30), '20:00');
+
+    await refreshDailySummaries(REST, { insertedOrderDates: [dayBefore(60)] }, NOW);
+
+    expect(revenueByDate()).toEqual({
+      [dayBefore(60)]: 1000,
+      [dayBefore(31)]: 1000,
+      [dayBefore(30)]: 2000,
+    });
+  });
+
+  it('rebuilds whole days when an explicit range starts and ends mid-day', async () => {
+    const [first, last] = [dayBefore(50), dayBefore(48)];
+    for (const date of [first, last]) {
+      seedSale(date, '09:00');
+      seedSale(date, '20:00');
+      seedSummary(date, 2);
+    }
+
+    await refreshDailySummaries(
+      REST,
+      { from: new Date(`${first}T15:30:00.000Z`), to: new Date(`${last}T15:30:00.000Z`) },
+      NOW,
+    );
+
+    expect(revenueByDate()).toEqual({ [first]: 2000, [last]: 2000 });
+  });
+});
+
 describe('runAlerts', () => {
   it('invokes generateAlerts for the restaurant', async () => {
     generateAlertsMock.mockResolvedValue(3);

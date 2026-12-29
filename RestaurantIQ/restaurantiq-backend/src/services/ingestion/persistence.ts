@@ -17,7 +17,7 @@
 import { supabase } from '../../db';
 import { generateAlerts } from '../alertsService';
 import { MenuItemRow, OrderSource, NormalizedOrder } from './types';
-import { toUtcDateString } from '../../lib/dates';
+import { toUtcDateString, utcDateDaysAgo, utcDaysAgo } from '../../lib/dates';
 import { lineCents } from '../../lib/lineCents';
 
 /**
@@ -249,9 +249,16 @@ export const upsertOrders = async (
 const COVERAGE_BOOTSTRAP_DAYS = 90;
 const STEADY_STATE_DAYS = 30;
 
+const utcMidnight = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
+
 /**
- * Recompute daily_summaries for an explicit [from, to] range from
- * orders/order_items. Pure recompute-and-prune: no range selection logic.
+ * Recompute daily_summaries for every UTC day from `fromDate` to `toDate`
+ * (`YYYY-MM-DD`, both inclusive) from orders/order_items. Pure
+ * recompute-and-prune: no range selection logic.
+ *
+ * The range is dates, not instants, because a summary row holds a whole day.
+ * Reading orders from partway through a day would replace that day's total
+ * with a partial one, or delete it when its sales were all earlier.
  *
  * Uses upsert (not delete+insert) so that if the write fails, the previous
  * data is preserved. After a successful upsert, rows in the range that have
@@ -265,18 +272,16 @@ const STEADY_STATE_DAYS = 30;
  */
 async function recomputeRange(
   restaurantId: string,
-  from: Date,
-  to: Date,
+  fromDate: string,
+  toDate: string,
 ): Promise<{ from: string; to: string; orderCount: number }> {
-  const fromIso = from.toISOString();
-  const toIso = to.toISOString();
-  const fromDate = toUtcDateString(from);
-  const toDate = toUtcDateString(to);
+  const fromIso = utcMidnight(fromDate).toISOString();
+  const endIso = utcDaysAgo(-1, utcMidnight(toDate)).toISOString();
 
   const orders = await selectPaged<{ id: string; ordered_at: string }>(
     'orders',
     'id, ordered_at',
-    (q) => q.eq('restaurant_id', restaurantId).gte('ordered_at', fromIso).lte('ordered_at', toIso),
+    (q) => q.eq('restaurant_id', restaurantId).gte('ordered_at', fromIso).lt('ordered_at', endIso),
     'ordered_at',
   );
 
@@ -396,18 +401,16 @@ export const refreshDailySummaries = async (
   opts: { from?: Date; to?: Date; insertedOrderDates?: string[] } = {},
   now: Date = new Date(),
 ): Promise<{ from: string; to: string; orderCount: number }> => {
-  const target = new Date(now);
-  target.setUTCDate(target.getUTCDate() - COVERAGE_BOOTSTRAP_DAYS);
-  const targetDate = toUtcDateString(target);
+  const targetDate = utcDateDaysAgo(COVERAGE_BOOTSTRAP_DAYS, now);
 
-  let from: Date;
-  let to: Date;
+  let fromDate: string;
+  let toDate = toUtcDateString(now);
   let bootstrapping = false;
 
   if (opts.from) {
     // 1. Explicit range — the seam a future chunked backfill uses.
-    from = opts.from;
-    to = opts.to ?? now;
+    fromDate = toUtcDateString(opts.from);
+    if (opts.to) toDate = toUtcDateString(opts.to);
   } else {
     // 2. Coverage bootstrap: one time per restaurant, only when the watermark
     // is missing or later than the 90-day target.
@@ -418,23 +421,18 @@ export const refreshDailySummaries = async (
       .maybeSingle();
     if (restErr) throw new Error(`restaurants lookup failed: ${restErr.message}`);
 
-    const coveredFrom = restRow?.summaries_covered_from
-      ? new Date(`${restRow.summaries_covered_from}T00:00:00.000Z`)
-      : null;
+    const coveredFrom: string | null = restRow?.summaries_covered_from ?? null;
 
-    if (!coveredFrom || coveredFrom > target) {
+    if (!coveredFrom || coveredFrom > targetDate) {
       bootstrapping = true;
-      from = target;
-      to = now;
+      fromDate = targetDate;
     } else {
-      // 3. Steady state — same cost as before this change.
-      from = new Date(now);
-      from.setUTCDate(from.getUTCDate() - STEADY_STATE_DAYS);
-      to = now;
+      // 3. Steady state: the trailing window only.
+      fromDate = utcDateDaysAgo(STEADY_STATE_DAYS, now);
     }
   }
 
-  const result = await recomputeRange(restaurantId, from, to);
+  const result = await recomputeRange(restaurantId, fromDate, toDate);
 
   // Write the watermark ONLY after a successful recompute (upsert + prune) —
   // writing it first would permanently mark an incomplete restaurant as covered.
@@ -452,16 +450,12 @@ export const refreshDailySummaries = async (
   // target so this can never re-walk further back than the bootstrap already
   // guaranteed.
   if (!opts.from && !bootstrapping && opts.insertedOrderDates && opts.insertedOrderDates.length > 0) {
-    const steadyFromDate = toUtcDateString(from);
-    const olderDates = opts.insertedOrderDates.filter((d) => d < steadyFromDate);
+    const olderDates = opts.insertedOrderDates.filter((d) => d < fromDate);
     if (olderDates.length > 0) {
       const minOlderDate = olderDates.reduce((a, b) => (a < b ? a : b));
-      const clampedFromDate = minOlderDate < targetDate ? targetDate : minOlderDate;
-      const topUpFrom = new Date(`${clampedFromDate}T00:00:00.000Z`);
-      const topUpTo = new Date(from.getTime() - 1);
-      if (topUpFrom <= topUpTo) {
-        await recomputeRange(restaurantId, topUpFrom, topUpTo);
-      }
+      const topUpFrom = minOlderDate < targetDate ? targetDate : minOlderDate;
+      const topUpTo = utcDateDaysAgo(1, utcMidnight(fromDate));
+      await recomputeRange(restaurantId, topUpFrom, topUpTo);
     }
   }
 
