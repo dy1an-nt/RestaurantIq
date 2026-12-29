@@ -67,20 +67,3 @@ export function requireRestaurant(columns: string = 'id') {
     next();
   };
 }
-
-/**
- * For routes that still receive the restaurant id from the client (a URL param
- * or a body field): mount AFTER requireRestaurant() and, for a body field,
- * after validateBody(). Responds 404 when the client's id is not the caller's
- * own restaurant, the same response as a missing restaurant, so a caller
- * cannot tell whether another tenant's id exists.
- */
-export function requireRestaurantMatch(getId: (req: Request) => unknown) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    if (getId(req) !== req.restaurantId) {
-      res.status(404).json({ data: null, error: 'Restaurant not found' });
-      return;
-    }
-    next();
-  };
-}

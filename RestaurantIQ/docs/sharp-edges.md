@@ -15,7 +15,7 @@ block, add it to this list in the same PR. Paths are under
 | Job | Helper | Where |
 | --- | --- | --- |
 | Resolve the caller's restaurant (the tenant boundary) | `requireRestaurant(columns?)`, sets `req.restaurantId` and `req.restaurant` | backend `middleware/requireRestaurant.ts` |
-| Scope a request to the caller's restaurant | Use `req.restaurantId` from `requireRestaurant()`. Routes take no restaurant id from the client; `requireRestaurantMatch` survives only for the legacy menu-items alias and goes when that does | backend `middleware/requireRestaurant.ts` |
+| Scope a request to the caller's restaurant | Use `req.restaurantId` from `requireRestaurant()`. Routes take no restaurant id from the client | backend `middleware/requireRestaurant.ts` |
 | Add a provider integration's routes | `makeIntegrationRouter(config)` with the provider's `TokenProvider`; `supportsDisconnect` mounts `/disconnect`, and `revoke` makes it also revoke the token at the provider | backend `routes/integrations/makeIntegrationRouter.ts` |
 | Return an error from a route | `throw new ApiError(status, message, { cause })`. The message is sent to the client; the Supabase error goes in `cause` and is only logged. `express-async-errors` forwards any throw to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |

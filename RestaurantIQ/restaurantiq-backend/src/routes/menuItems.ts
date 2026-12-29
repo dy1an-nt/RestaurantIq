@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
-import { requireRestaurant, requireRestaurantMatch } from '../middleware/requireRestaurant';
+import { requireRestaurant } from '../middleware/requireRestaurant';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
 
@@ -136,23 +136,5 @@ router.use(authMiddleware);
 router.use(requireRestaurant());
 router.get('/', listMenuItems);
 router.patch('/:itemId', validateBody(updateMenuItemSchema), updateMenuItem);
-
-/**
- * /api/restaurants/:restaurantId/menu-items, kept as an alias while a frontend
- * build that still calls it may be live (Vercel and Render deploy separately).
- * The id in the URL must be the caller's own, else 404. Delete this router and
- * requireRestaurantMatch once the frontend on /api/menu-items has shipped.
- */
-export const legacyMenuItemsRouter = Router();
-legacyMenuItemsRouter.use(authMiddleware);
-legacyMenuItemsRouter.use(requireRestaurant());
-const matchParam = requireRestaurantMatch((req) => req.params.restaurantId);
-legacyMenuItemsRouter.get('/:restaurantId/menu-items', matchParam, listMenuItems);
-legacyMenuItemsRouter.patch(
-  '/:restaurantId/menu-items/:itemId',
-  matchParam,
-  validateBody(updateMenuItemSchema),
-  updateMenuItem,
-);
 
 export default router;
