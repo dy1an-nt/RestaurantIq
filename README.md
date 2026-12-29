@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-navy.svg)](LICENSE)
 [![Database Schema](https://img.shields.io/badge/Database-Schema-4A90E2.svg)](RestaurantIQ/docs/schema.md)
 
-**Restaurant analytics and AI advisory software for independent operators.** RestaurantIQ combines Square and DoorDash order data, calculates menu performance and margins, and turns those numbers into prioritized actions.
+**Restaurant analytics and AI advisory software for independent operators.** RestaurantIQ syncs Square order data, calculates menu performance and margins, and turns those numbers into prioritized actions. DoorDash is planned.
 
 **Live:** [restaurant-iq-drab.vercel.app](https://restaurant-iq-drab.vercel.app), with the API on Render. Sign-up is open, but analytics need a connected Square account and there is no demo account yet. The backend runs on Render's free plan, so the first request after idle can take about 30 seconds.
 
@@ -14,12 +14,12 @@
 
 I have worked in food service and spent a lot of time around the POS. The register captures every order, item, rush, and slow period, but the reporting usually stops at sales totals. The operator still has to decide what to promote, reprice, or remove while running the restaurant.
 
-Delivery creates another gap. Square and DoorDash report their numbers separately, which makes it difficult to understand how the same dish performs across in-house and delivery channels. I built RestaurantIQ to combine those sources, calculate margins without inventing missing costs, and give an owner a short list of actions grounded in their own data.
+Delivery creates another gap. Square and DoorDash report their numbers separately, which makes it difficult to understand how the same dish performs across in-house and delivery channels. I built RestaurantIQ to bring those sources together, calculate margins without inventing missing costs, and give an owner a short list of actions grounded in their own data. Square works today. DoorDash is planned because its order and menu API is only open to approved partners.
 
 ## What restaurant owners can do
 
 - **See menu performance:** compare revenue trends, top and bottom items, week-over-week movement, and time-of-day demand.
-- **Measure margins honestly:** enter item costs and compare in-house and delivery economics without treating an unknown cost as zero.
+- **Measure margins honestly:** enter item costs and see margins without treating an unknown cost as zero. Comparing in-house and delivery margins depends on the planned DoorDash connection.
 - **Act on alerts:** catch items with no sales, meaningful declines, and new top performers through deterministic rules.
 - **Review AI recommendations:** receive structured suggestions with priorities, supporting numbers, expected impact, and links back to the relevant product screen, then ask follow-up questions in a data-grounded chat.
 - **Plan purchasing:** view seven-day item forecasts calculated in TypeScript, with Claude used only to explain the completed forecast in business language.
@@ -43,11 +43,11 @@ flowchart LR
     Backend --> Auth["Supabase Auth"]
     Backend --> Database[("PostgreSQL\nSupabase")]
     Backend --> Square["Square API"]
-    Backend --> DoorDash["DoorDash API"]
+    Backend -.-> DoorDash["DoorDash API\n(planned)"]
     Backend --> Claude["Anthropic Claude API"]
     Scheduler["Leader-elected sync scheduler"] --> Database
     Scheduler --> Square
-    Scheduler --> DoorDash
+    Scheduler -.-> DoorDash
 ```
 
 | Layer | Technology |
@@ -56,7 +56,7 @@ flowchart LR
 | Backend | Node.js, Express, TypeScript |
 | Data and auth | PostgreSQL and Supabase Auth |
 | AI | Anthropic Claude API with schema-constrained tool use |
-| Integrations | Square Node SDK and DoorDash OAuth2 API |
+| Integrations | Square Node SDK. DoorDash is planned |
 | Deployment target | Vercel and Render |
 | Quality gates | Jest, Supertest, TypeScript, ESLint, production builds, and dependency audit in CI |
 
@@ -113,7 +113,7 @@ The project records decisions and failures instead of presenting a perfect build
 The application is deployed on Vercel and Render and is being prepared for a small restaurant pilot. Current product constraints include:
 
 - One restaurant location per account
-- Square and DoorDash integrations only
+- Square is the only working integration. DoorDash is planned
 - Manual integration credential setup
 - Preset analytics windows (7, 30, or 90 days) with no custom date range, and no CSV or PDF export
 - No automated frontend runtime tests
@@ -122,7 +122,7 @@ The complete gap list is maintained in [`known-limitations.md`](RestaurantIQ/doc
 
 ## Local development
 
-Prerequisites: Node.js 22+, a Supabase project, and the required environment values documented in each package's `.env.example`. The backend currently requires an Anthropic API key at startup. Square and DoorDash credentials are needed when connecting those integrations.
+Prerequisites: Node.js 22+, a Supabase project, and the required environment values documented in each package's `.env.example`. The backend currently requires an Anthropic API key at startup. Square credentials are needed when connecting Square.
 
 ```bash
 git clone https://github.com/dy1an-nt/RestaurantIq.git restaurantiq
