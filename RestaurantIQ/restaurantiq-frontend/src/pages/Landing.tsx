@@ -106,8 +106,8 @@ const Hero = () => (
             Menu decisions from actual sales.
           </h1>
           <p className="text-[18px] leading-[1.58] text-ink-2 max-w-[35ch] mt-6">
-            RestaurantIQ connects Square and DoorDash data, then shows which dishes
-            are driving revenue, dragging margin, or slipping before the next rush.
+            RestaurantIQ connects to Square, then shows which dishes are driving
+            revenue, dragging margin, or slipping before the next rush.
           </p>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-8">
             <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-md bg-navy-700 text-white text-[15px] font-bold hover:bg-navy-800 transition-colors">
@@ -121,7 +121,7 @@ const Hero = () => (
           <dl className="grid grid-cols-3 gap-4 mt-8 max-w-[440px]">
             {[
               ['30 days', 'default view'],
-              ['2 feeds', 'Square + DoorDash'],
+              ['Square', 'DoorDash planned'],
               ['Costs', 'margin-ready'],
             ].map(([value, label]) => (
               <div key={label} className="border-t border-line pt-3">
@@ -207,7 +207,7 @@ const ProductSection = () => (
 
 const WorkflowSection = () => {
   const steps: { t: string; d: string }[] = [
-    { t: 'Connect the feeds', d: 'Square and DoorDash orders land in one view, with setup help during the pilot.' },
+    { t: 'Connect Square', d: 'Your Square menu and orders land in one view, with setup help during the pilot. DoorDash is planned.' },
     { t: 'Review the week', d: 'Scan top movers, weak margins, time-of-day heat, and recent alerts without exporting a spreadsheet.' },
     { t: 'Make one clean move', d: 'Pick the dish to feature, fix, reprice, or stop pushing before the next service window.' },
   ];
@@ -215,7 +215,7 @@ const WorkflowSection = () => {
   return (
     <section id="decisions" className="py-16 sm:py-20 bg-canvas">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-10">
-        <SectionHead eyebrow="Workflow" title="A weekly rhythm for menu decisions." body="RestaurantIQ is intentionally narrow: connect the sources, read the signals, make the menu move." />
+        <SectionHead eyebrow="Workflow" title="A weekly rhythm for menu decisions." body="RestaurantIQ is intentionally narrow: connect Square, read the signals, make the menu move." />
         <ol className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12">
           {steps.map((s, i) => (
             <li key={s.t} className="border-t-2 border-navy-700 pt-6">
