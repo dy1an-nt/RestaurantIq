@@ -204,7 +204,7 @@ As a defense-in-depth backstop, migration `024_enable_rls_backstop.sql` enables 
 
 ### Pre-computed aggregates alongside raw events
 
-`orders` and `order_items` are kept verbatim from the POS, preserving the full audit trail. During ingestion, the persistence layer rebuilds `daily_summaries` for the trailing 30 days. Analytics queries read `daily_summaries` — they never scan raw `order_items` rows directly.
+`orders` and `order_items` are kept verbatim from the POS, preserving the full audit trail. During ingestion, the persistence layer rebuilds `daily_summaries` for the trailing 30 days. Most analytics queries read `daily_summaries`. Two need detail it does not hold, the hour of each order and the channel it came from, so they group raw rows in Postgres: `hourly_sales` for the dashboard heatmap and `channel_sales` for channel margins (migration 028). Both take a `restaurant_id`, and only `service_role` can execute them.
 
 This means:
 - New analytics queries start from a small, indexed summary table rather than a potentially large orders table.
@@ -276,6 +276,7 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 021 | `chat_conversations` | New tables: `chat_conversations` + `chat_messages` for persistent AI chat |
 | 022 | `forecast_cache` | New table: cached purchasing forecast payloads |
 | 023 | `alerts_type_check_chat` | Extend `alerts.type` CHECK to include `chat_flagged` |
+| 028 | `analytics_functions` | New functions: `channel_sales` and `hourly_sales`, executable by `service_role` only |
 | 029 | `revoke_public_api_access` | Row-level security on `schema_migrations`; revoke `anon` and `authenticated` on all public tables |
 | 030 | `sync_lock_owner` | Add `integration_sync_status.locked_by` |
 | 031 | `orders_unique_external_id` | `UNIQUE (restaurant_id, source, external_id)` on `orders`, replacing the index from 015 |

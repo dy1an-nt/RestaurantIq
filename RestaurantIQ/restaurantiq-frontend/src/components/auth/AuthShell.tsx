@@ -30,7 +30,7 @@ const AuthShell = ({ mode, hideTabs = false, children }: AuthShellProps) => {
             Know what to promote, cut, or reprice.
           </h2>
           <p className="mt-4 text-sm leading-[1.55] text-white/70 max-w-[34ch]">
-            RestaurantIQ syncs your POS and delivery orders, then turns the numbers into plain-English decisions.
+            RestaurantIQ syncs your Square menu and orders, then turns the numbers into plain-English decisions.
           </p>
           <ul className="mt-8 border-t border-white/15 divide-y divide-white/15 text-sm text-white/80 max-w-[42ch]">
             <li className="py-3">Rank every dish by sales, orders, and margin after cost</li>

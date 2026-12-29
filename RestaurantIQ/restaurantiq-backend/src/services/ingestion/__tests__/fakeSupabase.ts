@@ -31,6 +31,8 @@
  *   (supabase as any).__rows('orders')
  */
 
+import { fakeAnalyticsRpc } from '../../__tests__/rawAggregation';
+
 type Row = Record<string, any>;
 
 interface Filter {
@@ -275,6 +277,8 @@ class QueryBuilder implements PromiseLike<{ data: any; error: any }> {
 
 export interface FakeSupabase {
   from(table: string): QueryBuilder;
+  /** The analytics SQL functions, answered from the seeded tables. */
+  rpc(fn: string, args: Row): Promise<{ data: any; error: any }>;
   __reset(): void;
   __seed(table: string, rows: Row[]): void;
   __rows(table: string): Row[];
@@ -290,6 +294,7 @@ export const createFakeSupabase = (): FakeSupabase => {
 
   const api: FakeSupabase = {
     from: (table: string) => new QueryBuilder(store, table),
+    rpc: async (fn, args) => ({ data: clone(fakeAnalyticsRpc(store.tables, fn, args)), error: null }),
     __reset: () => {
       store.tables = {};
       store.seq = 0;

@@ -337,6 +337,18 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
   );
 };
 
+const DoorDashPlannedCard = () => (
+  <Card title="DoorDash">
+    <div className="flex items-center gap-2 text-sm">
+      <span className="text-ink-2">Status:</span>
+      <Pill tone="gray">Planned</Pill>
+    </div>
+    <p className="text-sm text-ink-2">
+      You can't connect DoorDash yet. Your analytics use Square data for now.
+    </p>
+  </Card>
+);
+
 const Integrations = () => {
   const { restaurant } = useRestaurant();
 
@@ -425,11 +437,13 @@ const Integrations = () => {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Integrations</h1>
-        <p className="mt-1 text-sm text-ink-3">Connect a POS or delivery app to start pulling live menu and order data.</p>
+        <p className="mt-1 text-sm text-ink-3">Connect Square to start pulling live menu and order data.</p>
       </div>
 
       <IntegrationCard config={squareConfig} />
-      <IntegrationCard config={doordashConfig} />
+      {/* The DoorDash API is partner-gated, so new stores can't connect. A store
+          that already has one keeps its controls, or it could not disconnect. */}
+      {doordashConfig.connected ? <IntegrationCard config={doordashConfig} /> : <DoorDashPlannedCard />}
     </div>
   );
 };

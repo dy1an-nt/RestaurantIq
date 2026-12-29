@@ -1,6 +1,9 @@
 import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDaysAgo } from '../lib/dates';
+import { lineCents } from '../lib/lineCents';
+import { selectAllPaged } from '../lib/selectAllPaged';
+import type { ChannelSales } from './analyticsFunctions';
 
 // ---------------------------------------------------------------------------
 // Channel Margin Service
@@ -25,19 +28,6 @@ interface MenuItemRow {
   name: string;
   price_cents: number;
   cost_cents: number | null;
-}
-
-interface OrderRow {
-  id: string;
-  source: string;
-  ordered_at: string;
-}
-
-interface OrderItemRow {
-  order_id: string;
-  menu_item_id: string | null;
-  quantity: number;
-  unit_price_cents: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -124,26 +114,6 @@ export interface ChannelMarginResult {
 // Error class
 // ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Chunk an array into slices of at most `size` elements. Used to keep
- * PostgREST `.in()` calls within a safe URL-length budget when the order id
- * list is large. PostgREST encodes every id into the query string; UUIDs are
- * 36 chars each, so 500 per batch stays well under the 8 KB URL limit.
- */
-function chunk<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) {
-    out.push(arr.slice(i, i + size));
-  }
-  return out;
-}
-
-const IN_CHUNK_SIZE = 500;
-
 // Channels that represent in-house (POS) orders.
 const IN_HOUSE_SOURCES = new Set(['square', 'toast', 'manual']);
 const DELIVERY_SOURCE = 'doordash';
@@ -153,13 +123,13 @@ const DELIVERY_SOURCE = 'doordash';
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches menu items, last-30-day orders, and order items for the restaurant,
- * then delegates all math to buildChannelMarginAnalysis.
+ * Reads the restaurant's menu and its last-30-day sales, then delegates all
+ * margin math to buildChannelMarginAnalysis.
  *
- * order_items has no restaurant_id column; tenant safety is achieved by
- * fetching orders scoped to the restaurant first, then fetching order_items
- * only for those order ids — cross-tenant row access is impossible because a
- * tenant's order ids are never visible to another tenant's request.
+ * The channel_sales SQL function (migration 028) does the grouping, so the size
+ * of the response depends on the menu and not on the number of orders. It takes
+ * the restaurant id and filters orders by it, and reaches order_items only
+ * through those orders.
  *
  * @throws {ApiError} (500) when any upstream Supabase query fails.
  */
@@ -168,52 +138,28 @@ export async function analyzeChannelMargins(
   commissionBps: number,
   flatFeeCents: number,
 ): Promise<ChannelMarginResult> {
-  // 1. Menu items
-  const { data: menuItems, error: mErr } = await supabase
-    .from('menu_items')
-    .select('id, name, price_cents, cost_cents')
-    .eq('restaurant_id', restaurantId);
-
-  if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
-
-  // 2. Last-30-day orders (id + source + ordered_at only — no PII, no totals)
-  const since = utcDaysAgo(30);
-
-  const { data: orders, error: oErr } = await supabase
-    .from('orders')
-    .select('id, source, ordered_at')
-    .eq('restaurant_id', restaurantId)
-    .gte('ordered_at', since.toISOString());
-
-  if (oErr) throw new ApiError(500, 'Failed to fetch orders', { cause: oErr });
-
-  const orderRows = (orders ?? []) as OrderRow[];
-
-  // 3. Order items — fetched in chunks so we never blow PostgREST's URL limit.
-  //    Tenant safety: we only pass order ids that came from the restaurant's
-  //    own orders query above.
-  const orderIds = orderRows.map((o) => o.id);
-  const allOrderItems: OrderItemRow[] = [];
-
-  if (orderIds.length > 0) {
-    for (const idBatch of chunk(orderIds, IN_CHUNK_SIZE)) {
-      const { data: items, error: iErr } = await supabase
-        .from('order_items')
-        .select('order_id, menu_item_id, quantity, unit_price_cents')
-        .in('order_id', idBatch);
-
-      if (iErr) throw new ApiError(500, 'Failed to fetch order items', { cause: iErr });
-      allOrderItems.push(...((items ?? []) as OrderItemRow[]));
-    }
+  let menuItems: MenuItemRow[];
+  try {
+    menuItems = await selectAllPaged<MenuItemRow>((from, to) =>
+      supabase
+        .from('menu_items')
+        .select('id, name, price_cents, cost_cents')
+        .eq('restaurant_id', restaurantId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (cause) {
+    throw new ApiError(500, 'Failed to fetch menu items', { cause });
   }
 
-  return buildChannelMarginAnalysis(
-    (menuItems ?? []) as MenuItemRow[],
-    orderRows,
-    allOrderItems,
-    commissionBps,
-    flatFeeCents,
-  );
+  const { data: sales, error } = await supabase.rpc('channel_sales', {
+    p_restaurant_id: restaurantId,
+    p_since: utcDaysAgo(30).toISOString(),
+  });
+  if (error) throw new ApiError(500, 'Failed to fetch channel sales', { cause: error });
+
+  return buildChannelMarginAnalysis(menuItems, sales as ChannelSales, commissionBps, flatFeeCents);
 }
 
 // ---------------------------------------------------------------------------
@@ -221,8 +167,8 @@ export async function analyzeChannelMargins(
 // ---------------------------------------------------------------------------
 
 /**
- * Pure transform: given menu items, orders, order items, and commission
- * settings, produces the full cross-channel margin analysis. Kept separate
+ * Pure transform: given menu items, sales grouped by item and order source, and
+ * commission settings, produces the full cross-channel margin analysis. Kept separate
  * from data access so the math is trivial to unit-test without a DB.
  *
  * Cost rule
@@ -250,45 +196,35 @@ export async function analyzeChannelMargins(
  */
 export function buildChannelMarginAnalysis(
   menuItems: MenuItemRow[],
-  orders: OrderRow[],
-  orderItems: OrderItemRow[],
+  sales: ChannelSales,
   commissionBps: number,
   flatFeeCents: number,
 ): ChannelMarginResult {
-  // ── Split orders by channel ──────────────────────────────────────────────
-  const deliveryOrderIds = new Set<string>();
-  const inHouseOrderIds = new Set<string>();
-
-  for (const o of orders) {
-    if (o.source === DELIVERY_SOURCE) {
-      deliveryOrderIds.add(o.id);
-    } else if (IN_HOUSE_SOURCES.has(o.source)) {
-      inHouseOrderIds.add(o.id);
-    }
-    // Unknown sources are silently ignored — they don't appear in either channel.
+  // ── Count orders by channel ──────────────────────────────────────────────
+  // Unknown sources are silently ignored: they appear in neither channel.
+  let deliveryOrderCount = 0;
+  let inHouseOrderCount = 0;
+  for (const { source, order_count } of sales.orders) {
+    if (source === DELIVERY_SOURCE) deliveryOrderCount += order_count;
+    else if (IN_HOUSE_SOURCES.has(source)) inHouseOrderCount += order_count;
   }
-
-  const deliveryOrderCount = deliveryOrderIds.size;
-  const inHouseOrderCount = inHouseOrderIds.size;
 
   // ── Separate cost-known from unknown items ───────────────────────────────
   // cost_cents === 0 or null → cost-unknown → excluded from margin math.
   const missingCostItems: MissingCostItem[] = [];
   const knownCostItems: MenuItemRow[] = [];
-  const missingCostIds = new Set<string>();
 
   for (const item of menuItems) {
     if (item.cost_cents == null || item.cost_cents === 0) {
       missingCostItems.push({ id: item.id, name: item.name, price_cents: item.price_cents });
-      missingCostIds.add(item.id);
     } else {
       knownCostItems.push(item);
     }
   }
 
-  // ── Aggregate order_items by (menu_item_id, channel) ────────────────────
-  //    Accumulate: units sold, gross revenue (quantity × unit_price_cents),
-  //    food cost (quantity × cost_cents from the menu_items row).
+  // ── Combine sales by (menu_item_id, channel) ─────────────────────────────
+  //    Several sources can map to one channel. Food cost is units × cost_cents
+  //    from the menu_items row.
   const menuItemMap = new Map<string, MenuItemRow>();
   for (const item of knownCostItems) menuItemMap.set(item.id, item);
 
@@ -301,25 +237,23 @@ export function buildChannelMarginAnalysis(
   const inHouseAgg = new Map<string, ChannelAgg>();
   const deliveryAgg = new Map<string, ChannelAgg>();
 
-  for (const oi of orderItems) {
-    if (!oi.menu_item_id) continue;
-    // Skip items whose cost is unknown — they never appear in channel breakdowns.
-    if (missingCostIds.has(oi.menu_item_id)) continue;
+  for (const { menu_item_id, source, units, gross_cents } of sales.items) {
+    // Not in the map: the cost is unknown, or the item belongs to another
+    // restaurant (should never happen).
+    const menuItem = menuItemMap.get(menu_item_id);
+    if (!menuItem) continue;
 
-    const menuItem = menuItemMap.get(oi.menu_item_id);
-    if (!menuItem) continue; // item belongs to another restaurant (should never happen)
-
-    const isDelivery = deliveryOrderIds.has(oi.order_id);
-    const isInHouse = inHouseOrderIds.has(oi.order_id);
-    if (!isDelivery && !isInHouse) continue; // order source unknown — skip
+    const isDelivery = source === DELIVERY_SOURCE;
+    if (!isDelivery && !IN_HOUSE_SOURCES.has(source)) continue;
 
     const agg = isDelivery ? deliveryAgg : inHouseAgg;
-    const cur = agg.get(oi.menu_item_id) ?? { units: 0, gross_cents: 0, food_cost_cents: 0 };
-    cur.units += oi.quantity;
-    cur.gross_cents += oi.quantity * oi.unit_price_cents;
+    const cur = agg.get(menu_item_id) ?? { units: 0, gross_cents: 0, food_cost_cents: 0 };
+    cur.units += units;
+    cur.gross_cents += gross_cents;
     // cost_cents is guaranteed > 0 here (checked above)
-    cur.food_cost_cents += oi.quantity * (menuItem.cost_cents as number);
-    agg.set(oi.menu_item_id, cur);
+    // Units can be decimal, so the cost is rounded once, on the combined units.
+    cur.food_cost_cents = lineCents(cur.units, menuItem.cost_cents as number);
+    agg.set(menu_item_id, cur);
   }
 
   // ── Flat-fee proportional allocation ────────────────────────────────────
