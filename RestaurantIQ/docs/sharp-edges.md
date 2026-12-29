@@ -81,6 +81,11 @@ block, add it to this list in the same PR. Paths are under
   `services/scheduler/index.ts`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
+- **An upsert overwrites every column it is sent.** A sync that includes a
+  placeholder for something the provider doesn't know (`cost_cents: 0`) erases
+  what the owner entered on every run. Leave owner-entered columns out of the
+  sync row so the conflict update never touches them (bug #19 in `bugs.md`).
+  (`MenuItemRow` in `services/ingestion/types.ts`.)
 
 ## Schema & migrations
 

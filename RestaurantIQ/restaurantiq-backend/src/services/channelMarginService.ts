@@ -227,9 +227,9 @@ export async function analyzeChannelMargins(
  *
  * Cost rule
  * ---------
- * DoorDash-ingested catalog items have cost_cents = 0 (no cost data from the
- * delivery platform). Treating a $0 cost as real would make every such item
- * appear to have 100% margin — a misleading signal. Items with cost_cents
+ * Synced items have no cost until the owner enters one. New ones are null, and
+ * rows from older syncs can hold 0. Treating a $0 cost as real would make every
+ * such item appear to have 100% margin. Items with cost_cents
  * equal to 0 OR null are treated as cost-unknown: excluded from margin items
  * and returned in missingCostItems. Only items with cost_cents > 0 are
  * included in per-channel breakdowns.

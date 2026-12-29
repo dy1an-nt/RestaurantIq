@@ -13,12 +13,16 @@
 /** Every channel that can write into orders / order_items / menu_items. */
 export type OrderSource = 'square' | 'doordash';
 
+/**
+ * There is no cost here on purpose. No source supplies one, the owner enters it,
+ * and the catalog upsert overwrites every column it is given. Sending a cost
+ * would erase the owner's on each sync.
+ */
 export interface MenuItemRow {
   restaurant_id: string;
   name: string;
   category: string;
   price_cents: number;
-  cost_cents: number;
   source: OrderSource;
   /** The source POS's own item id, used for idempotent upserts + order linkage. */
   external_id?: string;

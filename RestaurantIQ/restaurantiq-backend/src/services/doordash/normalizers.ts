@@ -29,7 +29,7 @@ const toCents = (amount: number | null | undefined): number => {
 /**
  * normalizeCatalogItem(doorDashItem) → menu_item row
  *
- * Cost is unknown to DoorDash — set to 0 and let the operator fill it in via UI
+ * Cost is unknown to DoorDash, so it is left out. The operator fills it in via UI
  * (same as Square), which is what unlocks margin analysis for the item.
  */
 export const normalizeCatalogItem = (
@@ -43,7 +43,6 @@ export const normalizeCatalogItem = (
     name: item.name ?? 'Untitled',
     category: item.category ?? 'Uncategorized',
     price_cents: toCents(item.price),
-    cost_cents: 0,
     source: 'doordash',
     external_id: item.id,
   };
