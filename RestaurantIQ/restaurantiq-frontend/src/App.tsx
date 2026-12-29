@@ -21,6 +21,8 @@ import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import AlertsBanner from './components/AlertsBanner';
 import Landing from './pages/Landing';
+import Demo from './pages/Demo';
+import DemoBanner from './components/DemoBanner';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import { useAuth } from './components/auth/AuthContext';
 
@@ -38,6 +40,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
         </a>
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
+          <DemoBanner />
           <Topbar />
           <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto px-4 pt-5 pb-8 md:px-8 md:pt-8 md:pb-10 focus:outline-none">
             <div className="max-w-[1240px] mx-auto">
@@ -67,6 +70,7 @@ function App() {
             <Route path="/" element={<SmartHome />} />
             <Route path="/welcome" element={<Navigate to="/" replace />} />
             <Route path="/dashboard" element={<Navigate to="/" replace />} />
+            <Route path="/demo" element={<Demo />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />

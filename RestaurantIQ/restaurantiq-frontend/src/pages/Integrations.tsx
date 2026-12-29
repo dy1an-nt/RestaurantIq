@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiJson } from '../lib/api';
 import { relativeTime } from '../lib/format';
+import { useAuth } from '../components/auth/AuthContext';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 interface SyncResult {
@@ -91,6 +92,8 @@ interface IntegrationConfig {
 
 const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
   const { restaurant, refresh } = useRestaurant();
+  // Never let a visitor send a real provider token to the read-only demo.
+  const { isDemo } = useAuth();
 
   // Connect form state
   const [idValue, setIdValue] = useState('');
@@ -256,7 +259,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
             required
             placeholder={config.idPlaceholder}
             value={idValue}
-            disabled={connectBusy}
+            disabled={connectBusy || isDemo}
             onChange={(e) => setIdValue(e.target.value)}
             className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
           />
@@ -270,7 +273,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
             placeholder={config.tokenPlaceholder}
             autoComplete="off"
             value={accessToken}
-            disabled={connectBusy}
+            disabled={connectBusy || isDemo}
             onChange={(e) => setAccessToken(e.target.value)}
             className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
           />
@@ -278,7 +281,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
         </div>
         <button
           type="submit"
-          disabled={connectBusy || !restaurant}
+          disabled={connectBusy || !restaurant || isDemo}
           className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 disabled:opacity-50"
         >
           {connectBusy ? 'Saving…' : connected ? 'Update credentials' : `Connect ${config.title}`}
@@ -293,6 +296,7 @@ const IntegrationCard = ({ config }: { config: IntegrationConfig }) => {
             {disconnectBusy ? 'Disconnecting…' : 'Disconnect'}
           </button>
         )}
+        {isDemo && <p className="text-xs text-ink-3">Create an account to connect a real {config.title} store.</p>}
         {connectMsg && (
           <div className={`text-sm ${connectMsg.tone === 'ok' ? 'text-pos' : 'text-neg'}`}>
             {connectMsg.text}

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, apiJson } from '../../lib/api';
-import { supabase } from '../../lib/supabase';
+import { currentSession } from '../../lib/demo';
 
 export interface Restaurant {
   id: string;
@@ -58,8 +58,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }
 
   const fetchMe = useCallback(async () => {
-    const { data: { session: currentSession } } = await supabase.auth.getSession();
-    if (!currentSession) {
+    if (!(await currentSession())) {
       setRestaurant(null);
       setLoadFailed(false);
       setLoading(false);

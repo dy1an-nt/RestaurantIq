@@ -47,6 +47,12 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(50),
 
+  // --- Public demo ----------------------------------------------------------
+  // 'true' creates the read-only sample restaurant and lets visitors open it
+  // without an account. See docs/demo.md. Any other value leaves it off: a typo
+  // here must not stop the API from booting.
+  DEMO_ENABLED: z.string().optional(),
+
   // --- Auth (optional: HS256 fallback when not using JWKS) ------------------
   SUPABASE_JWT_SECRET: z.string().optional(),
 

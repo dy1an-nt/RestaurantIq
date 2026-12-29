@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { currentSession } from './demo';
 
 /**
  * Base URL for the backend API.
@@ -26,8 +26,8 @@ export function apiUrl(path: string): string {
  *
  * - Prepends `API_BASE_URL` to `path`, so call sites pass app-relative paths
  *   like `/api/alerts` and never hardcode an origin.
- * - Attaches the current Supabase access token as a Bearer header when a
- *   session exists, so protected routes authenticate automatically.
+ * - Attaches the current access token (Supabase's, or the demo's) as a Bearer
+ *   header when a session exists, so protected routes authenticate automatically.
  * - Defaults `Content-Type` to `application/json` (overridable via `init`).
  *
  * Returns the raw `Response`. Most callers want `apiJson` instead, which also
@@ -37,9 +37,7 @@ export async function apiFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  const session = await currentSession();
 
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type')) {

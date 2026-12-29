@@ -69,6 +69,9 @@ export const getRestaurant = async (req: Request, res: Response) => {
     .eq('user_id', userId)
     .maybeSingle();
 
+  // 22P02 = invalid uuid syntax: a malformed :id is a 404, not a 500. The demo
+  // makes this reachable without an account, and every 500 is a Sentry event.
+  if (error?.code === '22P02') return res.status(404).json({ data: null, error: 'Not found' });
   if (error) throw new ApiError(500, 'Failed to load restaurant', { cause: error });
   if (!data) return res.status(404).json({ data: null, error: 'Not found' });
 

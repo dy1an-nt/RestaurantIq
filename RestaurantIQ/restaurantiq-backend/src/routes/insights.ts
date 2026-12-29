@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
+import { isDemoRequest } from '../middleware/demo';
 import { ApiError } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
 import { createAiRateLimiter } from '../middleware/rateLimit';
@@ -53,7 +54,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 
   let state = await getGenerationState(req.restaurantId!);
-  if (!state) {
+  if (!state && !isDemoRequest(req)) {
     // First read ever for this restaurant — generate now (frequency guard
     // doesn't apply to a restaurant with no state). Failures degrade to an
     // empty list rather than a 5xx; the next sync retries generation.
