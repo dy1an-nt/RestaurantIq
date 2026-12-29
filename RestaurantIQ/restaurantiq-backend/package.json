@@ -17,6 +17,7 @@
     "migrate:status": "ts-node src/scripts/migrate.ts status",
     "migrate:baseline": "ts-node src/scripts/migrate.ts baseline",
     "test": "jest",
+    "test:db": "jest --config jest.db.config.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts --max-warnings 0"
   },

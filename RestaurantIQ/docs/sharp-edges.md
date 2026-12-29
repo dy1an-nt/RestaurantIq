@@ -23,6 +23,7 @@ block, add it to this list in the same PR. Paths are under
 | Get a usable provider access token before a sync | `ensureFreshToken(restaurant, provider)` with the provider's `TokenProvider` (`SQUARE_TOKENS`, `DOORDASH_TOKENS`). A new integration adds its own `TokenProvider` rather than its own refresh function | backend `services/ingestion/ensureFreshToken.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
+| Read every row of a query that can pass 1,000 rows | `selectAllPaged(build)`, with an `.order()` that ends in a unique column | backend `lib/selectAllPaged.ts` |
 | Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
 | Show money | `formatCents` (exact), `formatDollars` (headline), `formatCompactDollars` (chart axes, "$1.2k"). Never divide cents by 100 in a component, except to fill an input box | frontend `lib/format.ts` |
 | Show money or a relative time | `formatCents`, `formatDollars`, `relativeTime` | frontend `lib/format.ts` |
@@ -78,7 +79,21 @@ block, add it to this list in the same PR. Paths are under
   complete right up until the table outgrows the cap. Any read whose correctness depends
   on seeing every row must page with `.range()` and carry an explicit `.order()`, because
   range paging over an unordered query can repeat or skip rows. (`readLastAttempts` in
-  `services/scheduler/index.ts`.)
+  `services/scheduler/index.ts`.) The order must end in a unique column such as `id`.
+  Rows that tie on `ordered_at` or `date` can come back in a different order for each
+  page, so one is counted twice and another is missed while the row count still looks right.
+- **A long `.in()` list fails on URL length before it reaches the database.** Each UUID
+  adds 39 characters to the query string. A local Supabase gateway answers 414 above
+  8,192 characters, which is 208 ids, and Node's `fetch` rejected direct PostgREST
+  responses somewhere between 400 and 440. Keep batches to 200 ids or fewer, and
+  page each batch as well, because the row cap applies to every response. If the
+  rows are only going to be summed, group them in a SQL function instead.
+  (`channel_sales` in migration 028.)
+- **Revoking a function from `PUBLIC` does not lock it down on Supabase.** Default
+  privileges grant EXECUTE on every new `public` function to `anon` and
+  `authenticated` by name, so anyone with the public key can call it. Revoke all
+  three, then grant `service_role`. (Migration 028, checked by
+  `analyticsFunctions.dbtest.ts`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 

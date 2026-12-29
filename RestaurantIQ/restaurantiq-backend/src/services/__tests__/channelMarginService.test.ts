@@ -3,8 +3,8 @@
  *
  * Only buildChannelMarginAnalysis is tested here — it is the pure transform
  * that contains all business logic. analyzeChannelMargins (the data-access
- * wrapper) is not tested because it has no logic beyond I/O; its correctness
- * is validated by integration tests in a live environment.
+ * wrapper) is covered by channelMarginPaging.test.ts, and the SQL grouping
+ * behind it by analyticsFunctions.dbtest.ts.
  *
  * Test coverage targets:
  *   1. Channel split  — orders routed correctly to in-house vs delivery
@@ -24,10 +24,29 @@
 jest.mock('../../db', () => ({ supabase: {} }));
 
 import { buildChannelMarginAnalysis } from '../channelMarginService';
+import { aggregateChannelSales } from './rawAggregation';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+type RawOrders = Parameters<typeof aggregateChannelSales>[0];
+type RawLines = Parameters<typeof aggregateChannelSales>[1];
+
+/** Groups raw rows as the channel_sales SQL function does, then runs the analysis. */
+const analyze = (
+  menuItems: Parameters<typeof buildChannelMarginAnalysis>[0],
+  orders: RawOrders,
+  orderItems: RawLines,
+  commissionBps: number,
+  flatFeeCents: number,
+) =>
+  buildChannelMarginAnalysis(
+    menuItems,
+    aggregateChannelSales(orders, orderItems),
+    commissionBps,
+    flatFeeCents,
+  );
 
 const item = (overrides: {
   id?: string;
@@ -72,7 +91,7 @@ describe('channel split', () => {
       orderItem('o-ma', 'i1', 1, 1000),
     ];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.summary.in_house.order_count).toBe(3);
     expect(result.summary.delivery.order_count).toBe(0);
@@ -85,7 +104,7 @@ describe('channel split', () => {
     const orders = [order('o-dd', 'doordash')];
     const ois = [orderItem('o-dd', 'i1', 2, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.summary.delivery.order_count).toBe(1);
     expect(result.summary.in_house.order_count).toBe(0);
@@ -98,7 +117,7 @@ describe('channel split', () => {
     const orders = [order('o-unk', 'grubhub')];
     const ois = [orderItem('o-unk', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     // grubhub order has no matching channel — item appears in no channel detail
     expect(result.items).toHaveLength(0);
@@ -116,7 +135,7 @@ describe('commission math', () => {
     const orders = [order('o1', 'doordash')];
     const ois = [orderItem('o1', 'i1', 3, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
     const d = result.items[0].delivery!;
 
     expect(d.gross_cents).toBe(3000);
@@ -134,7 +153,7 @@ describe('commission math', () => {
     // 4.95 → floor = 4, proving we floor rather than round.
     const ois2 = [orderItem('o1', 'i1', 1, 33)]; // gross = 33
 
-    const result = buildChannelMarginAnalysis(items2, orders, ois2, 1500, 0);
+    const result = analyze(items2, orders, ois2, 1500, 0);
     const d = result.items[0].delivery!;
 
     expect(d.delivery_tax_cents).toBe(4); // floor(33 * 1500 / 10000) = floor(4.95) = 4
@@ -145,7 +164,7 @@ describe('commission math', () => {
     const orders = [order('o1', 'doordash')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 0, 0);
+    const result = analyze(items, orders, ois, 0, 0);
     const d = result.items[0].delivery!;
 
     expect(d.delivery_tax_cents).toBe(0);
@@ -173,7 +192,7 @@ describe('flat-fee allocation', () => {
       orderItem('o2', 'iB', 1, 3000),
     ];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 0, 100); // 100 cents flat fee
+    const result = analyze(items, orders, ois, 0, 100); // 100 cents flat fee
 
     const iA = result.items.find((i) => i.id === 'iA')!;
     const iB = result.items.find((i) => i.id === 'iB')!;
@@ -197,7 +216,7 @@ describe('flat-fee allocation', () => {
       orderItem('o1', 'i3', 1, 1),
     ];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 0, 100);
+    const result = analyze(items, orders, ois, 0, 100);
 
     const taxes = result.items.map((i) => i.delivery!.delivery_tax_cents);
     expect(taxes).toEqual([33, 33, 33]); // 99 total, 1 cent remainder dropped
@@ -210,7 +229,7 @@ describe('flat-fee allocation', () => {
     const orders = [order('o1', 'square')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 500);
+    const result = analyze(items, orders, ois, 2000, 500);
 
     // No delivery items → delivery channel has nothing; summary tax = 0
     expect(result.summary.delivery.delivery_tax_cents).toBe(0);
@@ -223,7 +242,7 @@ describe('flat-fee allocation', () => {
     const orders = [order('o1', 'doordash')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 50);
+    const result = analyze(items, orders, ois, 2000, 50);
     const d = result.items[0].delivery!;
 
     expect(d.delivery_tax_cents).toBe(200 + 50); // 250
@@ -241,7 +260,7 @@ describe('cost_cents 0 / null exclusion', () => {
     const orders = [order('o1', 'doordash')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.items).toHaveLength(0);
     expect(result.missingCostItems).toHaveLength(1);
@@ -253,7 +272,7 @@ describe('cost_cents 0 / null exclusion', () => {
     const orders = [order('o1', 'square')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.items).toHaveLength(0);
     expect(result.missingCostItems).toHaveLength(1);
@@ -264,7 +283,7 @@ describe('cost_cents 0 / null exclusion', () => {
     const orders = [order('o1', 'square')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.items).toHaveLength(1);
     expect(result.missingCostItems).toHaveLength(0);
@@ -281,7 +300,7 @@ describe('cost_cents 0 / null exclusion', () => {
       orderItem('o1', 'i2', 1, 800),
     ];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.missingCostItems).toHaveLength(1);
     expect(result.missingCostItems[0]).toEqual({ id: 'i1', name: 'Zero-cost', price_cents: 500 });
@@ -296,7 +315,7 @@ describe('cost_cents 0 / null exclusion', () => {
 
 describe('empty data', () => {
   it('returns zeroed summaries and empty arrays when there are no items', () => {
-    const result = buildChannelMarginAnalysis([], [], [], 2000, 0);
+    const result = analyze([], [], [], 2000, 0);
 
     expect(result.items).toHaveLength(0);
     expect(result.missingCostItems).toHaveLength(0);
@@ -307,7 +326,7 @@ describe('empty data', () => {
 
   it('returns zeroed summaries when items exist but no orders', () => {
     const items = [item({ id: 'i1', cost_cents: 300 })];
-    const result = buildChannelMarginAnalysis(items, [], [], 2000, 0);
+    const result = analyze(items, [], [], 2000, 0);
 
     expect(result.items).toHaveLength(0); // item had no sales
     expect(result.summary.in_house.order_count).toBe(0);
@@ -325,7 +344,7 @@ describe('item sold on only one channel', () => {
     const orders = [order('o1', 'square')];
     const ois = [orderItem('o1', 'i1', 2, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     const row = result.items[0];
     expect(row.in_house).not.toBeNull();
@@ -338,7 +357,7 @@ describe('item sold on only one channel', () => {
     const orders = [order('o1', 'doordash')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     const row = result.items[0];
     expect(row.delivery).not.toBeNull();
@@ -380,7 +399,7 @@ describe('biggest_margin_gap_item', () => {
       orderItem('o-dl-b', 'iB', 1, 1000),
     ];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0); // 20% commission
+    const result = analyze(items, orders, ois, 2000, 0); // 20% commission
 
     const iA = result.items.find((i) => i.id === 'iA')!;
     const iB = result.items.find((i) => i.id === 'iB')!;
@@ -402,7 +421,7 @@ describe('biggest_margin_gap_item', () => {
     const orders = [order('o1', 'square')];
     const ois = [orderItem('o1', 'i1', 1, 1000)];
 
-    const result = buildChannelMarginAnalysis(items, orders, ois, 2000, 0);
+    const result = analyze(items, orders, ois, 2000, 0);
 
     expect(result.summary.biggest_margin_gap_item).toBeNull();
   });
@@ -414,7 +433,7 @@ describe('biggest_margin_gap_item', () => {
 
 describe('settings passthrough', () => {
   it('echoes commission and flat fee settings in the result', () => {
-    const result = buildChannelMarginAnalysis([], [], [], 3000, 150);
+    const result = analyze([], [], [], 3000, 150);
 
     expect(result.settings.doordash_commission_bps).toBe(3000);
     expect(result.settings.doordash_flat_fee_cents).toBe(150);

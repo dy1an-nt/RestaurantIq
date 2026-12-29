@@ -5,33 +5,11 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRestaurant } from '../middleware/requireRestaurant';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { resolveWindow, windowQuerySchema, WindowQuery } from '../lib/analyticsWindow';
+import { selectAllPaged } from '../lib/selectAllPaged';
 import { ApiError } from '../middleware/errorHandler';
 import { analyzeMargins } from '../services/marginAnalysisService';
 import { analyzeChannelMargins } from '../services/channelMarginService';
-
-/**
- * Page a full-table read with an explicit order + `.range()`, so the read
- * cannot be silently truncated by PostgREST's per-request row cap. Mirrors
- * services/ingestion/persistence.ts's selectPaged — kept local here since
- * this route reads with different filter shapes and that module is scoped to
- * the ingestion write path.
- */
-const DASHBOARD_PAGE_SIZE = 1000;
-async function selectAllPaged<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
-): Promise<T[]> {
-  const results: T[] = [];
-  let from = 0;
-  for (;;) {
-    const { data, error } = await build(from, from + DASHBOARD_PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as T[];
-    results.push(...rows);
-    if (rows.length < DASHBOARD_PAGE_SIZE) break;
-    from += DASHBOARD_PAGE_SIZE;
-  }
-  return results;
-}
+import type { HourlySales } from '../services/analyticsFunctions';
 
 // PostgREST returns a many-to-one embed as an object; older client versions
 // returned an array. Accept both shapes and unwrap with unwrapEmbed().
@@ -51,11 +29,6 @@ interface DailySummaryRow {
 
 const unwrapEmbed = (embed: EmbeddedMenuItem | EmbeddedMenuItem[] | null): EmbeddedMenuItem | undefined =>
   Array.isArray(embed) ? embed[0] : embed ?? undefined;
-
-interface OrderRow {
-  ordered_at: string;
-  total_cents: number;
-}
 
 const router = Router();
 router.use(authMiddleware);
@@ -89,7 +62,8 @@ const deliveryEconomicsSchema = z
 // GET /api/analytics/dashboard?days=7|30|90 (default 30)
 // Returns revenueTrend, topItems, hourlyDistribution, and a meta block
 // describing the resolved window, for the selected trailing window.
-// All aggregation is done in TypeScript after fetching from Supabase.
+// Orders are grouped by hour in Postgres (hourly_sales, migration 028). The
+// smaller daily_summaries table is grouped here in TypeScript.
 // ---------------------------------------------------------------------------
 router.get(
   '/dashboard',
@@ -119,23 +93,21 @@ router.get(
       .gte('date', from)
       .lte('date', to)
       .order('date', { ascending: true })
+      .order('id', { ascending: true })
       .range(from_, to_),
   );
 
-  // Fetch orders for the window — only the two columns we need. Both this
-  // filter and the daily_summaries filter above derive from the SAME `from`
-  // (and both are bounded by the same `now`), so hourlyDistribution and
+  // Orders grouped by UTC (day, hour), only for cells with at least 1 order.
+  // Both this filter and the daily_summaries filter above derive from the SAME
+  // `from` (and both are bounded by the same `now`), so hourlyDistribution and
   // revenueTrend cover identical spans and AOV divides across a matched range.
-  const orderRows = await selectAllPaged<OrderRow>((from_, to_) =>
-    supabase
-      .from('orders')
-      .select('ordered_at, total_cents')
-      .eq('restaurant_id', req.restaurantId!)
-      .gte('ordered_at', fromIso)
-      .lte('ordered_at', nowIso)
-      .order('ordered_at', { ascending: true })
-      .range(from_, to_),
-  );
+  const { data: hourly, error: hourlyErr } = await supabase.rpc('hourly_sales', {
+    p_restaurant_id: req.restaurantId!,
+    p_from: fromIso,
+    p_to: nowIso,
+  });
+  if (hourlyErr) throw new ApiError(500, 'Failed to fetch orders', { cause: hourlyErr });
+  const hourlyDistribution = hourly as HourlySales[];
 
   // Earliest order date for this restaurant, scoped to the tenant — an
   // unscoped "oldest order" query would leak another tenant's history into
@@ -197,24 +169,6 @@ router.get(
     .map(([item_id, v]) => ({ item_id, ...v }))
     .sort((a, b) => b.revenue_cents - a.revenue_cents)
     .slice(0, 10);
-
-  // --- hourlyDistribution: aggregate by (day, hour) -----------------------
-  const heatMap = new Map<string, { day: number; hour: number; revenue_cents: number; orders: number }>();
-  for (const order of orderRows) {
-    const d = new Date(order.ordered_at);
-    const day = d.getUTCDay();   // 0 = Sunday … 6 = Saturday
-    const hour = d.getUTCHours(); // 0–23
-    const key = `${day}:${hour}`;
-    const existing = heatMap.get(key);
-    if (existing) {
-      existing.revenue_cents += order.total_cents;
-      existing.orders += 1;
-    } else {
-      heatMap.set(key, { day, hour, revenue_cents: order.total_cents, orders: 1 });
-    }
-  }
-  // Only emit cells that have at least 1 order (the Map only contains them).
-  const hourlyDistribution = Array.from(heatMap.values());
 
   return res.json({
     data: {

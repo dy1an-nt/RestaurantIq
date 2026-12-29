@@ -558,6 +558,22 @@ describe('analytics — /api/analytics', () => {
     expect(rows.find((r: any) => r.id === REST_A).doordash_commission_bps).toBe(2000);
     expect(rows.find((r: any) => r.id === REST_B).doordash_commission_bps).toBe(3000);
   });
+
+  it("GET /dashboard and /channel-margins count only the caller's orders", async () => {
+    seedTenants();
+    const ordered_at = new Date(Date.now() - 1000).toISOString();
+    fake.__seed('orders', [
+      { id: 'order-a', restaurant_id: REST_A, source: 'square', total_cents: 1000, ordered_at },
+      { id: 'order-b', restaurant_id: REST_B, source: 'square', total_cents: 9999, ordered_at },
+    ]);
+
+    const dashboard = await request(app).get('/api/analytics/dashboard').set(asA);
+    expect(dashboard.body.data.hourlyDistribution).toEqual([
+      expect.objectContaining({ orders: 1, revenue_cents: 1000 }),
+    ]);
+    const margins = await request(app).get('/api/analytics/channel-margins').set(asA);
+    expect(margins.body.data.summary.in_house.order_count).toBe(1);
+  });
 });
 
 const PROVIDERS = [
