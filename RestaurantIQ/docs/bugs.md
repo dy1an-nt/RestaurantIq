@@ -231,3 +231,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** Removed `cost_cents` from `MenuItemRow` and both normalizers. The upsert no longer names the column, so existing costs stay and new items start with no cost.
 
 **Lesson.** A sync row should carry only what the provider knows. A placeholder is harmless on insert and destructive on update. Costs that were already reset cannot be recovered from the database, because no cost history is kept.
+
+---
+
+### 20. One item sold by weight lost the line items of a whole sync
+
+**Symptom.** Found in a database audit, by running the real ingest code against a local Postgres. Three orders were synced, one with quantity `0.5`. The sync failed with three orders stored and no line items. The retry reported success with 0 new orders, and the line items never arrived.
+
+**Diagnosis.** Two faults combined. `order_items.quantity` was an integer, so Postgres rejected the whole line-item insert. The orders had already been saved by an earlier request, and the retry skipped every order that already existed. The docs said a re-run repaired this. It did not.
+
+**Fix.** Migration 032 makes quantities `NUMERIC` and adds `ingest_orders`, which saves orders and lines in one transaction and adds lines to any stored order in the batch that has none.
+
+**Lesson.** Idempotent is not the same as self-healing. A retry that skips what exists has to check that what exists is complete.

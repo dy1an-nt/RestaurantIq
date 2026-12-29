@@ -10,6 +10,7 @@
  * Money is integer cents throughout, matching our convention and DoorDash's
  * smallest-currency-unit amounts.
  */
+import { lineCents } from '../../lib/lineCents';
 import {
   MenuItemRow,
   OrderItemRow,
@@ -70,7 +71,7 @@ export const normalizeOrder = (
 
   // Prefer the order's stated total; fall back to summing the lines so a missing
   // total never silently zeroes out channel revenue.
-  const lineTotal = items.reduce((sum, it) => sum + it.quantity * it.unit_price_cents, 0);
+  const lineTotal = items.reduce((sum, it) => sum + lineCents(it.quantity, it.unit_price_cents), 0);
   const totalCents = order.total !== undefined ? toCents(order.total) : lineTotal;
 
   return {

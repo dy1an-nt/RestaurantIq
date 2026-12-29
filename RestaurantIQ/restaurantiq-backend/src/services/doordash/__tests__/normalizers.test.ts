@@ -83,6 +83,14 @@ describe('normalizeOrder', () => {
     expect(result!.order.total_cents).toBe(2 * 1295 + 695);
   });
 
+  it('keeps the summed total in whole cents for a fractional quantity', () => {
+    const result = normalizeOrder(
+      { id: 'dd-w', items: [{ item_id: 'a', quantity: 0.375, unit_price: 999 }] } as DoorDashOrder,
+      REST,
+    );
+    expect(Number.isInteger(result!.order.total_cents)).toBe(true);
+  });
+
   it('prefers the stated total even when it differs from the line sum', () => {
     // e.g. order-level discount/fee — DoorDash's total is authoritative.
     const discounted = { ...baseOrder, total: 3000 };

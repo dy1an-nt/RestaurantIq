@@ -13,7 +13,7 @@ const mockState: {
   restaurants: any[];
   /** Queue of acquireLock outcomes; empty → granted. */
   lockResults: boolean[];
-  updates: Array<{ table: string; payload: any }>;
+  updates: Array<{ table: string; payload: any; filters: Record<string, any> }>;
   upserts: Array<{ table: string; payload: any; opts: any }>;
   inserts: Array<{ table: string; payload: any }>;
 } = { restaurants: [], lockResults: [], updates: [], upserts: [], inserts: [] };
@@ -24,6 +24,7 @@ jest.mock('../../db', () => {
       _op: null as null | string,
       _select: false,
       _payload: null as any,
+      _filters: {} as Record<string, any>,
       select() {
         if (this._op) this._select = true;
         else this._op = 'select';
@@ -49,7 +50,8 @@ jest.mock('../../db', () => {
         // After insert, return the inserted row with a fake id.
         return Promise.resolve({ data: { id: 'job-mock-id' }, error: null });
       },
-      eq() {
+      eq(col: string, val: any) {
+        this._filters[col] = val;
         return this;
       },
       or() {
@@ -63,7 +65,7 @@ jest.mock('../../db', () => {
           return { data: mockState.restaurants, error: null };
         }
         if (this._op === 'update') {
-          mockState.updates.push({ table, payload: this._payload });
+          mockState.updates.push({ table, payload: this._payload, filters: this._filters });
           if (this._select) {
             // acquireLock — granted unless the test scripted a refusal.
             const granted = mockState.lockResults.length ? mockState.lockResults.shift() : true;
@@ -188,6 +190,20 @@ describe('syncIntegration — status tracking', () => {
     expect(success.locked_at).toBeNull(); // lock released
     expect(success.last_error).toBeNull(); // prior failures cleared
     expect(success.last_success_at).toBeTruthy();
+  });
+
+  it('releases only the lock it took, so it cannot free another worker\'s', async () => {
+    ingestSquareMock.mockResolvedValue({ catalogCount: 0, orderCount: 0 });
+    await syncIntegration(squareRow(), 'square');
+    await syncIntegration(squareRow(), 'square');
+
+    const writes = mockState.updates.filter((u) => u.table === 'integration_sync_status');
+    const [take1, free1, take2, free2] = writes;
+    expect(take1.payload.locked_by).toEqual(expect.any(String));
+    expect(free1.filters.locked_by).toBe(take1.payload.locked_by);
+    expect(free1.payload).toMatchObject({ locked_at: null, locked_by: null });
+    expect(free2.filters.locked_by).toBe(take2.payload.locked_by);
+    expect(take2.payload.locked_by).not.toBe(take1.payload.locked_by);
   });
 
   it('records a failed status + error when ingest throws', async () => {

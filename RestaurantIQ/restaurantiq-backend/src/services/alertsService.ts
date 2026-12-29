@@ -179,7 +179,7 @@ const evaluateAlerts = (items: ItemStats[]): AlertCandidate[] => {
         type: 'no_sales',
         severity: 'warning',
         title: `${name} has zero sales this week`,
-        message: `${name} sold ${priorQty} units last week but has had no sales in the past 7 days.`,
+        message: `${name} sold ${Math.round(priorQty * 100) / 100} units last week but has had no sales in the past 7 days.`,
         metadata: { priorQty, priorRevenueCents: priorRevenue },
         is_read: false,
       });

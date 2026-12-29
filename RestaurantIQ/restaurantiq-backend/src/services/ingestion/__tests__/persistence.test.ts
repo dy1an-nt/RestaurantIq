@@ -13,7 +13,8 @@
  */
 jest.mock('../../../db', () => {
   const { createFakeSupabase: make } = require('./fakeSupabase');
-  return { supabase: make() };
+  const { withIngestRpc } = require('./fakeIngestRpc');
+  return { supabase: withIngestRpc(make()) };
 });
 
 const generateAlertsMock = jest.fn();
@@ -63,8 +64,16 @@ const order = (
   })),
 });
 
+/** Longest `.in()` list sent so far. Long lists fail on URL length (HTTP 414). */
+const longestIdList = (): number =>
+  Math.max(
+    0,
+    ...db.__calls().flatMap((c: any) => c.filters.filter((f: any) => f.kind === 'in').map((f: any) => f.val.length)),
+  );
+
 beforeEach(() => {
   db.__reset();
+  db.rpcCalls.length = 0;
   generateAlertsMock.mockReset();
   generateAlertsMock.mockResolvedValue(0);
 });
@@ -108,6 +117,13 @@ describe('upsertCatalog', () => {
     );
     expect(map.size).toBe(0);
     expect(db.__rows('menu_items')).toHaveLength(1);
+  });
+
+  it('looks up a large catalog without an over-long id list', async () => {
+    const rows = Array.from({ length: 250 }, (_, i) => menuRow({ external_id: `e-${i}` }));
+    const map = await upsertCatalog(rows, 'doordash');
+    expect(map.size).toBe(250);
+    expect(longestIdList()).toBeLessThanOrEqual(100);
   });
 
   it('scopes the returned map to the requested source (no cross-source bleed)', async () => {
@@ -223,6 +239,47 @@ describe('upsertOrders', () => {
     expect(orders.map((o) => o.source).sort()).toEqual(['doordash', 'square']);
   });
 
+  it('adds the lines to an order an earlier failed sync left empty', async () => {
+    const map = await seedCatalog(['burger']);
+    db.__seed('orders', [
+      {
+        id: 'empty-order',
+        restaurant_id: REST,
+        source: 'doordash',
+        external_id: 'o-1',
+        total_cents: 1295,
+        ordered_at: '2026-05-20T12:00:00.000Z',
+      },
+    ]);
+
+    const result = await upsertOrders([order('o-1', [['burger', 1, 1295]])], map, 'doordash');
+
+    // Not counted as new, but its date is returned so the summary is rebuilt.
+    expect(result).toEqual({ count: 0, insertedDates: ['2026-05-20'] });
+    expect(db.__rows('order_items')).toEqual([
+      expect.objectContaining({ order_id: 'empty-order', menu_item_id: map.get('burger') }),
+    ]);
+  });
+
+  it('sends a large first sync in bounded batches', async () => {
+    const map = await seedCatalog(['burger']);
+    const orders = Array.from({ length: 2500 }, (_, i) => order(`o-${i}`, [['burger', 1, 1295]]));
+
+    const { count } = await upsertOrders(orders, map, 'doordash');
+
+    expect(count).toBe(2500);
+    expect(db.rpcCalls.map((c: any) => c.args.p_orders.length)).toEqual([1000, 1000, 500]);
+  });
+
+  it('fails the sync when the database rejects a batch', async () => {
+    const map = await seedCatalog(['burger']);
+    const spy = jest.spyOn(db, 'rpc').mockResolvedValueOnce({ data: null, error: { message: 'boom' } });
+    await expect(upsertOrders([order('o-1', [['burger', 1, 1295]])], map, 'doordash')).rejects.toThrow(
+      'orders ingest failed: boom',
+    );
+    spy.mockRestore();
+  });
+
   it('returns 0 for an empty order list', async () => {
     expect((await upsertOrders([], new Map(), 'doordash')).count).toBe(0);
   });
@@ -313,6 +370,40 @@ describe('refreshDailySummaries', () => {
       total_revenue_cents: 3 * 695,
       total_orders: 1,
     });
+  });
+
+  it('keeps revenue in whole cents when an item is sold by weight', async () => {
+    const map = await upsertCatalog([menuRow({ external_id: 'salad' })], 'doordash');
+    await upsertOrders([order('o-1', [['salad', 0.375, 999]], { total_cents: 375 })], map, 'doordash');
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(db.__rows('daily_summaries')[0]).toMatchObject({
+      total_quantity: 0.375,
+      total_revenue_cents: 375, // 374.625
+    });
+  });
+
+  it('reads and prunes without an over-long id list', async () => {
+    const map = await upsertCatalog([menuRow({ external_id: 'burger' })], 'doordash');
+    const orders = Array.from({ length: 250 }, (_, i) => order(`o-${i}`, [['burger', 1, 1295]]));
+    await upsertOrders(orders, map, 'doordash');
+    db.__seed(
+      'daily_summaries',
+      Array.from({ length: 250 }, (_, i) => ({
+        id: `stale-${i}`,
+        restaurant_id: REST,
+        menu_item_id: `gone-${i}`,
+        date: '2026-05-19',
+      })),
+    );
+    db.__clearCalls();
+
+    await refreshDailySummaries(REST, {}, NOW);
+
+    expect(longestIdList()).toBeLessThanOrEqual(100);
+    expect(db.__rows('daily_summaries')).toEqual([
+      expect.objectContaining({ menu_item_id: map.get('burger'), total_quantity: 250 }),
+    ]);
   });
 
   it('updates summaries in place on re-run — metrics do not inflate', async () => {

@@ -154,7 +154,9 @@ export function buildForecast(
       : 0;
 
     // Last 7d actuals
-    const actual_units_last_7d = last7Dates.reduce((sum, d) => sum + (dayMap.get(d)?.qty ?? 0), 0);
+    // Quantities can be fractional (sold by weight), so drop floating-point noise.
+    const actual_units_last_7d =
+      Math.round(last7Dates.reduce((sum, d) => sum + (dayMap.get(d)?.qty ?? 0), 0) * 100) / 100;
     const actual_revenue_last_7d_cents = last7Dates.reduce(
       (sum, d) => sum + (dayMap.get(d)?.rev ?? 0),
       0,

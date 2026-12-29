@@ -18,6 +18,7 @@ import { supabase } from '../../db';
 import { generateAlerts } from '../alertsService';
 import { MenuItemRow, OrderSource, NormalizedOrder } from './types';
 import { toUtcDateString } from '../../lib/dates';
+import { lineCents } from '../../lib/lineCents';
 
 /**
  * PostgREST silently caps an unranged `select()` (commonly 1000 rows) with no
@@ -27,8 +28,14 @@ import { toUtcDateString } from '../../lib/dates';
  */
 const SELECT_PAGE_SIZE = 1000;
 
-/** PostgREST's request-line length caps how many ids `.in()` can carry at once. */
-const ID_CHUNK_SIZE = 500;
+/**
+ * How many ids one `.in()` may carry. The list goes in the URL, and a local
+ * Supabase gateway answers 414 at 220 UUIDs.
+ */
+const ID_CHUNK_SIZE = 100;
+
+/** Orders per ingest_orders call. Each call commits or fails as a whole. */
+const ORDER_BATCH_SIZE = 1000;
 
 const chunk = <T>(arr: T[], size: number): T[][] => {
   const out: T[][] = [];
@@ -38,7 +45,8 @@ const chunk = <T>(arr: T[], size: number): T[][] => {
 
 /**
  * Page a full-table read with an explicit order + `.range()`, accumulating
- * every row regardless of PostgREST's per-request row cap.
+ * every row regardless of PostgREST's per-request row cap. `id` breaks ties, so
+ * rows that share an `orderCol` value cannot repeat or go missing across pages.
  */
 async function selectPaged<T>(
   table: string,
@@ -51,7 +59,10 @@ async function selectPaged<T>(
   for (;;) {
     let q = supabase.from(table).select(columns);
     q = applyFilters(q);
-    q = q.order(orderCol, { ascending: true }).range(from, from + SELECT_PAGE_SIZE - 1);
+    q = q
+      .order(orderCol, { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + SELECT_PAGE_SIZE - 1);
     const { data, error } = await q;
     if (error) throw new Error(`${table} fetch failed: ${error.message}`);
     const rows = (data ?? []) as T[];
@@ -89,15 +100,17 @@ export const upsertCatalog = async (
     // and silently breaking order_item linkage on the next sync.
     const restaurantId = withExternal[0].restaurant_id;
     const externalIds = withExternal.map((r) => r.external_id!) as string[];
-    const { data: fetched, error: fetchErr } = await supabase
-      .from('menu_items')
-      .select('id, external_id')
-      .eq('restaurant_id', restaurantId)
-      .eq('source', source)
-      .in('external_id', externalIds);
-    if (fetchErr) throw new Error(`menu_items lookup failed: ${fetchErr.message}`);
-    for (const row of fetched ?? []) {
-      if (row.external_id) map.set(row.external_id, row.id);
+    for (const idChunk of chunk(externalIds, ID_CHUNK_SIZE)) {
+      const { data: fetched, error: fetchErr } = await supabase
+        .from('menu_items')
+        .select('id, external_id')
+        .eq('restaurant_id', restaurantId)
+        .eq('source', source)
+        .in('external_id', idChunk);
+      if (fetchErr) throw new Error(`menu_items lookup failed: ${fetchErr.message}`);
+      for (const row of fetched ?? []) {
+        if (row.external_id) map.set(row.external_id, row.id);
+      }
     }
   }
 
@@ -114,13 +127,18 @@ export const upsertCatalog = async (
 
 export interface UpsertOrdersResult {
   count: number;
-  /** Distinct (UTC) dates of orders actually inserted by this call. */
+  /** Distinct (UTC) dates of orders this call inserted or added lines to. */
   insertedDates: string[];
 }
 
 /**
  * Insert new orders + their line items, deduped by (restaurant_id, source,
  * external_id) so re-syncs never create duplicate orders.
+ *
+ * Each batch goes through the ingest_orders SQL function (migration 032), which
+ * saves orders and lines in one transaction and fills in any stored order that
+ * has no lines. Two separate inserts would let a failure keep the orders and
+ * lose their lines for good, because the next sync skips orders it already has.
  */
 export const upsertOrders = async (
   orders: NormalizedOrder[],
@@ -136,83 +154,46 @@ export const upsertOrders = async (
   const withId = orders.filter((o) => o.order.external_id);
   const withoutId = orders.filter((o) => !o.order.external_id);
 
-  // ── Batch path (Orders API) ──────────────────────────────────────────────
-  // One SELECT to find which external_ids already exist, then one INSERT for
-  // all new orders, then one INSERT for all their line items.
-
-  const existingExternalIds = new Set<string>();
-  if (withId.length > 0) {
-    const { data: existing, error: exErr } = await supabase
-      .from('orders')
-      .select('external_id')
-      .eq('restaurant_id', restaurantId)
-      .eq('source', source)
-      .in('external_id', withId.map((o) => o.order.external_id!));
-    if (exErr) throw new Error(`orders dedup query failed: ${exErr.message}`);
-    for (const row of existing ?? []) {
-      if (row.external_id) existingExternalIds.add(row.external_id);
-    }
-  }
-
-  const newWithId = withId.filter((o) => !existingExternalIds.has(o.order.external_id!));
-  let count = newWithId.length;
-  const newOrderIdMap = new Map<string, string>(); // external_id → internal id
+  let count = 0;
   const insertedDates = new Set<string>();
-  for (const o of newWithId) insertedDates.add(o.order.ordered_at.split('T')[0]);
 
-  if (newWithId.length > 0) {
-    const { data: inserted, error: insErr } = await supabase
-      .from('orders')
-      .insert(
-        newWithId.map((o) => ({
-          restaurant_id: o.order.restaurant_id,
-          source: o.order.source,
-          total_cents: o.order.total_cents,
-          ordered_at: o.order.ordered_at,
-          external_id: o.order.external_id,
-        })),
-      )
-      .select('id, external_id');
-    if (insErr) throw new Error(`orders insert failed: ${insErr.message}`);
-    for (const row of inserted ?? []) {
-      if (row.external_id) newOrderIdMap.set(row.external_id, row.id);
-    }
-  }
-
-  // Collect all line items for the newly inserted orders and insert in one batch.
-  const allNewItems: {
-    order_id: string;
-    menu_item_id: string;
-    quantity: number;
-    unit_price_cents: number;
-  }[] = [];
-
-  for (const { order, items } of newWithId) {
-    const orderId = newOrderIdMap.get(order.external_id!);
-    if (!orderId || items.length === 0) continue;
-    let dropped = 0;
-    for (const it of items) {
+  // ── Batch path (Orders API) ──────────────────────────────────────────────
+  let lineCount = 0;
+  let dropped = 0;
+  const payload = withId.map(({ order, items }) => ({
+    external_id: order.external_id,
+    total_cents: order.total_cents,
+    ordered_at: order.ordered_at,
+    items: items.flatMap((it) => {
+      lineCount++;
       const menuItemId = it.menu_item_external_id
         ? externalToInternalMenuItem.get(it.menu_item_external_id)
         : undefined;
-      if (!menuItemId) { dropped++; continue; }
-      allNewItems.push({
-        order_id: orderId,
-        menu_item_id: menuItemId,
-        quantity: it.quantity,
-        unit_price_cents: it.unit_price_cents,
-      });
-    }
-    if (dropped > 0) {
-      console.error(
-        `[${source}] upsertOrders: dropped ${dropped}/${items.length} line items with unmapped menu_item_external_id`,
-      );
-    }
+      if (!menuItemId) {
+        dropped++;
+        return [];
+      }
+      return [{ menu_item_id: menuItemId, quantity: it.quantity, unit_price_cents: it.unit_price_cents }];
+    }),
+  }));
+  if (dropped > 0) {
+    console.error(
+      `[${source}] upsertOrders: dropped ${dropped}/${lineCount} line items with unmapped menu_item_external_id`,
+    );
   }
 
-  if (allNewItems.length > 0) {
-    const { error: oiErr } = await supabase.from('order_items').insert(allNewItems);
-    if (oiErr) throw new Error(`order_items insert failed: ${oiErr.message}`);
+  for (const batch of chunk(payload, ORDER_BATCH_SIZE)) {
+    const { data, error } = await supabase.rpc('ingest_orders', {
+      p_restaurant_id: restaurantId,
+      p_source: source,
+      p_orders: batch,
+    });
+    if (error) throw new Error(`orders ingest failed: ${error.message}`);
+    count += data.inserted;
+    for (const date of data.dates) insertedDates.add(date);
+    if (data.repaired > 0) {
+      console.error(`[${source}] upsertOrders: added missing line items to ${data.repaired} stored orders`);
+    }
   }
 
   // ── Serial fallback path (no external_id — Square Payments API only) ──────
@@ -346,7 +327,7 @@ async function recomputeRange(
       const key = `${date}|${oi.menu_item_id}`;
       const b = buckets.get(key) ?? { qty: 0, rev: 0, orders: new Set<string>() };
       b.qty += oi.quantity;
-      b.rev += oi.quantity * oi.unit_price_cents;
+      b.rev += lineCents(oi.quantity, oi.unit_price_cents);
       b.orders.add(o.id);
       buckets.set(key, b);
     }
@@ -384,14 +365,14 @@ async function recomputeRange(
     .filter((r) => r.menu_item_id && !activeKeys.has(`${r.menu_item_id}|${r.date}`))
     .map((r) => r.id);
 
-  if (staleIds.length > 0) {
+  for (const idChunk of chunk(staleIds, ID_CHUNK_SIZE)) {
     const { error: delErr } = await supabase
       .from('daily_summaries')
       .delete()
       .eq('restaurant_id', restaurantId)
       .gte('date', fromDate)
       .lte('date', toDate)
-      .in('id', staleIds);
+      .in('id', idChunk);
     if (delErr) {
       console.error('[ingestion] stale daily_summaries cleanup failed:', delErr.message);
     }

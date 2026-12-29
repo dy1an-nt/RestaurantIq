@@ -111,6 +111,17 @@ block, add it to this list in the same PR. Paths are under
 - **Migrations go through the tracked runner and must be idempotent where practical**
   (`IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS … ADD`). Number each file and apply it
   with `npm run migrate`; never hand-paste production changes into the SQL editor.
+- **Two API requests are two transactions.** Saving a parent and then its children
+  in separate `supabase` calls leaves the parent alone if the second call fails,
+  and a retry that skips existing parents never adds the children. Write both in
+  one SQL function and call it with `supabase.rpc()`. (`ingest_orders`, migration
+  032, bug #20.)
+- **Quantities can be fractional, money cannot.** Square sells by weight, so
+  `order_items.quantity` and `daily_summaries.total_quantity` are `NUMERIC`. Round
+  each line to a whole cent before summing: `lineCents` in TypeScript,
+  `round(quantity::numeric * cents)` in SQL. A bare `Math.round(quantity * cents)`
+  is a cent short on some lines, because 1.005 * 100 is 100.49999999999999. Never
+  cast a quantity to an integer type.
 
 ## Async & scheduling
 

@@ -1,6 +1,7 @@
 import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDateDaysAgo } from '../lib/dates';
+import { lineCents } from '../lib/lineCents';
 
 // ---------------------------------------------------------------------------
 // Margin Analysis Service
@@ -128,7 +129,7 @@ export function buildMarginAnalysis(
       ? Math.round((profit_cents / item.price_cents) * 10000) / 100
       : 0;
     const vel = velocityMap.get(item.id) ?? { orders: 0, quantity: 0, revenue_cents: 0 };
-    const profit_30d_cents = cost_known ? profit_cents * vel.quantity : 0;
+    const profit_30d_cents = cost_known ? lineCents(vel.quantity, profit_cents) : 0;
     return {
       id: item.id,
       name: item.name,

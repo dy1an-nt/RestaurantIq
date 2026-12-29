@@ -23,6 +23,7 @@
  * Lock & status state live in the integration_sync_status table (migration 018).
  * Per-attempt audit rows live in sync_jobs (migration 019).
  */
+import { randomUUID } from 'crypto';
 import { supabase } from '../db';
 import { OrderSource } from './ingestion/types';
 import { ingestSquare } from './square/ingestSquare';
@@ -228,13 +229,15 @@ const setStatus = async (
  * that prevents overlapping syncs (Goal 4) — whether the contenders are two
  * scheduler ticks or a scheduled run racing a manual one.
  *
- * Returns true if the lock was acquired.
+ * Returns the token that owns the lock, or null if it was not acquired. Pass the
+ * token to releaseLock.
  */
 export const acquireLock = async (
   restaurantId: string,
   provider: Provider,
-): Promise<boolean> => {
+): Promise<string | null> => {
   const now = new Date();
+  const lockToken = randomUUID();
   const staleCutoff = new Date(now.getTime() - LOCK_STALE_MS).toISOString();
 
   const { data, error } = await supabase
@@ -242,6 +245,7 @@ export const acquireLock = async (
     .update({
       status: 'syncing',
       locked_at: now.toISOString(),
+      locked_by: lockToken,
       last_attempted_at: now.toISOString(),
       updated_at: now.toISOString(),
     })
@@ -252,15 +256,20 @@ export const acquireLock = async (
 
   if (error) {
     console.error('[sync] acquireLock failed:', error.message);
-    return false;
+    return null;
   }
-  return Array.isArray(data) && data.length > 0;
+  return Array.isArray(data) && data.length > 0 ? lockToken : null;
 };
 
-/** Release the lock and record the terminal status of the attempt. */
+/**
+ * Release the lock and record the terminal status of the attempt. Matches only
+ * while this attempt still owns the lock: one that ran past LOCK_STALE_MS may
+ * have been replaced, and must not free or overwrite its successor's.
+ */
 const releaseLock = async (
   restaurantId: string,
   provider: Provider,
+  lockToken: string,
   status: SyncStatus,
   error?: string | null,
 ) => {
@@ -268,6 +277,7 @@ const releaseLock = async (
   const updates: Record<string, unknown> = {
     status,
     locked_at: null,
+    locked_by: null,
     last_error: error ?? null,
     updated_at: now,
   };
@@ -277,7 +287,8 @@ const releaseLock = async (
     .from('integration_sync_status')
     .update(updates)
     .eq('restaurant_id', restaurantId)
-    .eq('provider', provider);
+    .eq('provider', provider)
+    .eq('locked_by', lockToken);
   if (dbErr) console.error('[sync] releaseLock failed:', dbErr.message);
 };
 
@@ -337,8 +348,8 @@ export const syncIntegration = async (
   }
 
   // 2. Acquire the lock — prevents overlapping runs.
-  const locked = await acquireLock(restaurantId, provider);
-  if (!locked) {
+  const lockToken = await acquireLock(restaurantId, provider);
+  if (!lockToken) {
     logEvent('SYNC_FAILED', { restaurantId, provider, source, reason: 'locked' });
     return { restaurantId, provider, status: 'syncing', ok: false, skipped: true, reason: 'locked' };
   }
@@ -367,7 +378,7 @@ export const syncIntegration = async (
       }),
     ]);
     const durationMs = Date.now() - startedAt;
-    await releaseLock(restaurantId, provider, 'success', null);
+    await releaseLock(restaurantId, provider, lockToken, 'success', null);
     logEvent('LOCK_RELEASED', { restaurantId, provider, source, status: 'success' });
     if (jobId) {
       await markSuccess(jobId, {
@@ -403,7 +414,7 @@ export const syncIntegration = async (
     const durationMs = Date.now() - startedAt;
     const authFail = isAuthError(message);
     const status: SyncStatus = authFail ? 'token_expired' : 'failed';
-    await releaseLock(restaurantId, provider, status, message);
+    await releaseLock(restaurantId, provider, lockToken, status, message);
     logEvent('LOCK_RELEASED', { restaurantId, provider, source, status });
 
     if (jobId) {
