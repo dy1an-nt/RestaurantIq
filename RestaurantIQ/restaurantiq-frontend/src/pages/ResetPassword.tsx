@@ -6,7 +6,7 @@ import Icon from '../components/Icons';
 import { supabase } from '../lib/supabase';
 
 const inputWrap =
-  'flex items-center gap-[10px] h-11 px-[14px] border border-line rounded-[9px] bg-surface text-ink-3 transition-shadow focus-within:border-navy-500 focus-within:shadow-[0_0_0_3px_#f1f5fa]';
+  'flex items-center gap-2 h-11 px-3 border border-line rounded-md bg-surface text-ink-3 transition-shadow focus-within:border-navy-500 focus-within:ring-2 focus-within:ring-navy-100';
 const inputField =
   'border-0 outline-none bg-transparent w-full text-sm text-ink placeholder:text-ink-3';
 
@@ -62,24 +62,24 @@ const ResetPassword = () => {
         </div>
       ) : (
         <>
-          <h1 className="text-[25px] font-extrabold tracking-tighter text-ink">Set new password</h1>
-          <p className="mt-1.5 mb-[26px] text-sm font-medium text-ink-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Set new password</h1>
+          <p className="mt-2 mb-6 text-sm text-ink-3">
             Choose a new password for your account.
           </p>
 
           <form onSubmit={handleSubmit}>
             {error && (
-              <div className="mb-4 rounded-sm bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
+              <div className="mb-4 rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
                 {error}
               </div>
             )}
 
             <div className="mb-4">
-              <label htmlFor="password" className="block mb-[7px] text-[12.5px] font-bold text-ink-2">
+              <label htmlFor="password" className="block mb-2 text-[13px] font-medium text-ink-2">
                 New password
               </label>
               <div className={inputWrap}>
-                <Icon name="lock" size={17} />
+                <Icon name="lock" size={16} />
                 <input
                   id="password"
                   type="password"
@@ -94,11 +94,11 @@ const ResetPassword = () => {
             </div>
 
             <div className="mb-6">
-              <label htmlFor="confirmPassword" className="block mb-[7px] text-[12.5px] font-bold text-ink-2">
+              <label htmlFor="confirmPassword" className="block mb-2 text-[13px] font-medium text-ink-2">
                 Confirm new password
               </label>
               <div className={inputWrap}>
-                <Icon name="lock" size={17} />
+                <Icon name="lock" size={16} />
                 <input
                   id="confirmPassword"
                   type="password"
@@ -115,7 +115,7 @@ const ResetPassword = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[46px] rounded-[9px] bg-navy-700 text-white text-[15px] font-bold hover:bg-navy-800 transition-colors disabled:opacity-50"
+              className="w-full h-11 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors disabled:opacity-50"
             >
               {loading ? 'Saving…' : 'Set new password'}
             </button>

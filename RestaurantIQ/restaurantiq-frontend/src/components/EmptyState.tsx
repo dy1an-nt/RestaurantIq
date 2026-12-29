@@ -18,20 +18,18 @@ interface EmptyStateProps {
 }
 
 const EmptyState = ({ icon, title, description, action }: EmptyStateProps) => (
-  <div className="bg-surface border border-line rounded p-12 text-center">
+  <div className="bg-surface rounded-lg shadow-panel px-6 py-12 text-center">
     {icon && (
-      <div className="w-12 h-12 rounded-xl bg-navy-50 text-navy-700 flex items-center justify-center mx-auto mb-4">
-        <Icon name={icon} size={24} />
-      </div>
+      <Icon name={icon} size={24} className="mx-auto mb-3 text-navy-700" />
     )}
-    <p className="text-lg font-extrabold text-ink">{title}</p>
+    <p className="text-lg font-semibold text-ink">{title}</p>
     {description && (
       <p className="text-sm text-ink-3 mt-2 max-w-md mx-auto leading-relaxed">{description}</p>
     )}
     {action && (
       <Link
         to={action.to}
-        className="inline-flex items-center mt-6 px-4 h-[44px] bg-navy-700 text-white text-sm font-bold rounded-[9px] hover:bg-navy-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
+        className="inline-flex items-center mt-6 px-4 h-11 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
       >
         {action.label}
       </Link>

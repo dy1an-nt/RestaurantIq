@@ -11,19 +11,19 @@ import LastSyncedIndicator from '../components/LastSyncedIndicator';
 // removed as a duplicate — the same explanation now lives only in the Menu
 // sales tooltip, reducing clutter.
 const Dashboard = () => (
-  <div className="max-w-[1240px] mx-auto flex flex-col gap-6">
+  <div className="flex flex-col gap-6">
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-ink">Menu performance</h1>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Menu performance</h1>
         {/* A label, not a control: every surface uses a fixed 30-day window. */}
-        <span className="px-3 py-1 rounded-full bg-navy-100 text-[13px] font-medium text-ink-2">Last 30 days</span>
+        <span className="px-2 py-0.5 rounded-sm bg-navy-100 text-[13px] font-medium text-ink-2">Last 30 days</span>
         <LastSyncedIndicator />
       </div>
       <Link
         to="/integrations"
-        className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-[10px] bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
+        className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
       >
-        <Icon name="sync" size={17} />
+        <Icon name="sync" size={16} />
         Run sync
       </Link>
     </header>

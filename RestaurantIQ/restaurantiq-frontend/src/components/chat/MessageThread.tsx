@@ -17,31 +17,31 @@ export default function MessageThread({ messages, isLoading }: Props) {
     return (
       <div className="flex-1 flex items-center justify-center px-8 text-center">
         <p className="text-sm text-ink-3 max-w-xs">
-          Ask anything about your restaurant — revenue, top items, trends, what to cut.
+          Ask anything about your restaurant: revenue, top items, trends, what to cut.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+    <div className="flex-1 overflow-y-auto p-4 sm:px-6 space-y-4">
       {messages.map((msg) => (
         <div
           key={msg.id}
           className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
         >
           <div
-            className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap ${
+            className={`max-w-[90%] sm:max-w-[75%] rounded-lg px-4 py-3 text-sm whitespace-pre-wrap ${
               msg.role === 'user'
                 ? 'bg-navy-700 text-white rounded-br-sm'
-                : 'bg-white border border-line text-ink rounded-bl-sm shadow-sm'
+                : 'bg-canvas text-ink rounded-bl-sm'
             }`}
           >
             {msg.content}
           </div>
           {msg.role === 'assistant' &&
             (msg.context_meta.summaries_count || msg.context_meta.menu_items_count) ? (
-            <p className="mt-1 text-[11px] text-ink-3 px-1">
+            <p className="mt-1 text-xs text-ink-3 px-1">
               Based on:{' '}
               {[
                 msg.context_meta.summaries_count
@@ -59,7 +59,7 @@ export default function MessageThread({ messages, isLoading }: Props) {
       ))}
       {isLoading && (
         <div className="flex items-start">
-          <div className="bg-white border border-line rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
+          <div className="bg-canvas rounded-lg rounded-bl-sm px-4 py-3">
             <div className="flex gap-1 items-center h-4">
               {[0, 1, 2].map((i) => (
                 <span

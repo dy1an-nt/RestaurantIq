@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiJson } from '../lib/api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
+import Icon from '../components/Icons';
 
 interface MenuItem {
   id: string;
@@ -32,7 +33,7 @@ const PLATFORMS = ['instagram', 'twitter', 'facebook', 'tiktok', 'general'] as c
 const ResultsSkeleton = () => (
   <div className="space-y-4 animate-pulse">
     {[0, 1, 2].map((i) => (
-      <div key={i} className="border border-line-2 rounded-lg p-4 space-y-2">
+      <div key={i} className="border border-line-2 rounded-md p-4 space-y-2">
         <div className="h-3 bg-line rounded w-full" />
         <div className="h-3 bg-line rounded w-5/6" />
         <div className="h-3 bg-line rounded w-4/6" />
@@ -40,7 +41,7 @@ const ResultsSkeleton = () => (
     ))}
     <div className="flex flex-wrap gap-2 pt-2">
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-5 w-16 bg-line rounded-full" />
+        <div key={i} className="h-5 w-16 bg-line rounded-sm" />
       ))}
     </div>
   </div>
@@ -69,33 +70,23 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
     <div className="space-y-6">
       {/* Captions */}
       <div>
-        <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
+        <h3 className="text-base font-semibold text-ink mb-3">
           Captions
         </h3>
         {captions.length === 0 ? (
           <p className="text-sm text-ink-3">No captions generated.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-line">
             {captions.map((caption, idx) => (
-              <div key={idx} className="border border-line-2 rounded-lg p-4 text-sm text-ink leading-relaxed">
+              <div key={idx} className="flex items-start justify-between gap-4 py-3 text-sm text-ink leading-relaxed">
                 <p>{caption}</p>
-                <div className="mt-2 flex justify-end">
+                <div className="flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleCopy(caption, idx)}
-                    className="text-xs text-ink-3 hover:text-navy-700 transition-colors flex items-center gap-1"
+                    className="flex items-center gap-1.5 rounded text-[13px] font-medium text-ink-2 hover:text-navy-700 transition-colors"
                   >
-                    {/* Clipboard icon */}
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-3.5 w-3.5"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
-                      <path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z" />
-                    </svg>
+                    <Icon name={copiedId === idx ? 'check' : 'copy'} size={16} />
                     {copiedId === idx ? 'Copied!' : 'Copy'}
                   </button>
                 </div>
@@ -108,14 +99,14 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
       {/* Hashtags — omit section entirely when empty */}
       {hashtags.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
+          <h3 className="text-base font-semibold text-ink mb-3">
             Hashtags
           </h3>
           <div className="flex flex-wrap gap-2">
             {hashtags.map((tag, idx) => (
               <span
                 key={idx}
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-navy-50 text-navy-800"
+                className="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-navy-50 text-navy-700"
               >
                 #{tag}
               </span>
@@ -126,15 +117,15 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
 
       {/* Promo Ideas */}
       <div>
-        <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-3">
+        <h3 className="text-base font-semibold text-ink mb-3">
           Promo Ideas
         </h3>
         {promoIdeas.length === 0 ? (
           <p className="text-sm text-ink-3">No promo ideas generated.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-line">
             {promoIdeas.map((idea, idx) => (
-              <div key={idx} className="border border-line-2 rounded-lg p-4">
+              <div key={idx} className="py-3">
                 <p className="text-sm font-semibold text-ink">{idea.title}</p>
                 <p className="mt-1 text-sm text-ink-2 leading-relaxed">{idea.description}</p>
               </div>
@@ -215,27 +206,27 @@ const Marketing = () => {
 
   const labelClass = 'block text-sm font-medium text-ink-2 mb-1';
   const selectClass =
-    'w-full rounded-lg border border-line px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-navy-500';
+    'w-full rounded-md border border-line px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-navy-500';
   const primaryBtn =
-    'w-full bg-navy-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-navy-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
+    'w-full bg-navy-700 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-navy-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
   const outlineBtn =
-    'w-full border border-navy-700 text-navy-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-navy-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
+    'w-full border border-line text-ink-2 px-4 py-2 rounded-md text-sm font-medium hover:bg-canvas disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       {/* Page header */}
       <div>
-        <h1 className="text-2xl font-bold text-ink">Marketing Copy</h1>
-        <p className="text-sm text-ink-3 mt-1">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Marketing Copy</h1>
+        <p className="mt-1 text-sm text-ink-3">
           Generate platform-ready captions and promo ideas
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start">
         {/* ---------------------------------------------------------------- */}
         {/* Left panel — generation form                                     */}
         {/* ---------------------------------------------------------------- */}
-        <div className="bg-white rounded-xl shadow p-6 space-y-4">
+        <div className="bg-surface rounded-lg shadow-panel p-6 space-y-4">
           {/* Menu item selector */}
           <div>
             <label htmlFor="menu-item" className={labelClass}>
@@ -258,7 +249,7 @@ const Marketing = () => {
                 ) : (
                   menuItems.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} — {item.category}
+                      {item.name} ({item.category})
                     </option>
                   ))
                 )}
@@ -312,27 +303,7 @@ const Marketing = () => {
             onClick={handleGenerate}
           >
             {generating && (
-              <svg
-                className="h-4 w-4 animate-spin"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v8H4z"
-                />
-              </svg>
+              <Icon name="sync" size={16} className="animate-spin" />
             )}
             {generating ? 'Generating…' : 'Generate'}
           </button>
@@ -341,7 +312,7 @@ const Marketing = () => {
         {/* ---------------------------------------------------------------- */}
         {/* Right panel — results                                            */}
         {/* ---------------------------------------------------------------- */}
-        <div className="bg-white rounded-xl shadow p-6">
+        <div className="bg-surface rounded-lg shadow-panel p-6">
           {/* Error banner */}
           {genError && (
             <div className="mb-4 rounded-md bg-neg-bg border border-neg/30 px-4 py-3 text-sm text-neg">
@@ -355,21 +326,7 @@ const Marketing = () => {
           {/* Empty state — nothing generated yet */}
           {!generating && result === null && !genError && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-10 w-10 text-navy-200 mb-3"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                />
-              </svg>
+              <Icon name="edit" size={24} className="mb-3 text-ink-3" />
               <p className="text-sm text-ink-3">
                 Select an item and tone, then generate.
               </p>

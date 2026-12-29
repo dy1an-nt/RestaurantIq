@@ -1,4 +1,5 @@
 import { useState, useRef, KeyboardEvent } from 'react';
+import Icon from '../Icons';
 
 interface Props {
   onSend: (content: string) => void;
@@ -52,18 +53,16 @@ export default function Composer({ onSend, disabled }: Props) {
           disabled={disabled}
           placeholder="Ask anything about your restaurant…"
           maxLength={2000}
-          className="flex-1 resize-none rounded-xl border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-transparent disabled:opacity-50 disabled:bg-canvas"
+          className="flex-1 resize-none rounded-md border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-transparent disabled:opacity-50 disabled:bg-canvas"
           style={{ minHeight: '40px', maxHeight: '120px' }}
         />
         <button
           onClick={submit}
           disabled={!canSend}
-          className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-navy-700 text-white hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-md bg-navy-700 text-white hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Send"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" />
-          </svg>
+          <Icon name="send" size={16} />
         </button>
       </div>
     </div>

@@ -84,20 +84,20 @@ const Sidebar = () => {
   return (
     <aside className="w-full md:w-[248px] flex-shrink-0 bg-navy-900 text-white flex flex-col md:h-screen md:sticky md:top-0 z-10">
       {/* Brand */}
-      <div className="flex items-center gap-[11px] px-5 pt-4 pb-2 md:pt-6 md:pb-[18px]">
-        <Logo size={26} on="dark" />
-        <span className="text-[17px] font-bold tracking-[-0.02em]">RestaurantIQ</span>
+      <div className="flex items-center gap-3 px-6 pt-4 pb-2 md:pt-6 md:pb-4">
+        <Logo size={24} on="dark" />
+        <span className="text-[17px] font-semibold tracking-[-0.02em]">RestaurantIQ</span>
       </div>
 
       {/* A side column from md up; on phones, one row that scrolls sideways. */}
       <nav
         ref={navRef}
         aria-label="Primary"
-        className="px-[14px] pt-1.5 pb-3 flex md:flex-col gap-1 md:flex-1 overflow-x-auto md:overflow-x-visible md:overflow-y-auto"
+        className="px-3 pt-1.5 pb-3 flex md:flex-col gap-1 md:flex-1 overflow-x-auto md:overflow-x-visible md:overflow-y-auto"
       >
         {sections.map((section) => (
-          <div key={section.heading} className="flex md:flex-col gap-[3px]">
-            <div className="hidden md:block px-3 pt-3 pb-1 text-[12px] font-medium text-navy-200">
+          <div key={section.heading} className="flex md:flex-col gap-1">
+            <div className="hidden md:block px-3 pt-3 pb-1 text-xs font-medium text-navy-200">
               {section.heading}
             </div>
             {section.items.map((item) => {
@@ -108,19 +108,19 @@ const Sidebar = () => {
                   to={item.path}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
+                    `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
                       isActive
                         ? 'bg-navy-700 text-white'
                         : 'text-navy-200 hover:bg-navy-800 hover:text-white'
                     }`
                   }
                 >
-                  <Icon name={item.icon} size={19} />
+                  <Icon name={item.icon} size={20} />
                   <span>{item.label}</span>
                   {showBadge && (
                     <span
                       aria-label={`${unread} unread`}
-                      className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-navy-900 text-[12px] font-semibold"
+                      className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-navy-900 text-xs font-semibold"
                     >
                       {unread}
                     </span>
@@ -135,30 +135,31 @@ const Sidebar = () => {
         <NavLink
           to="/settings"
           className={({ isActive }) =>
-            `md:hidden px-3 py-2.5 rounded-[10px] text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
+            `md:hidden flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${
               isActive ? 'bg-navy-700 text-white' : 'text-navy-200 hover:bg-navy-800 hover:text-white'
             }`
           }
         >
+          <Icon name="settings" size={20} />
           Settings
         </NavLink>
       </nav>
 
       {/* Footer */}
-      <div className="hidden md:flex p-[14px] flex-col gap-1">
+      <div className="hidden md:flex p-3 flex-col gap-1">
         <NavLink
           to="/settings"
           aria-label="Settings and account"
-          className="flex items-center gap-[11px] px-[10px] py-[9px] rounded-[10px] hover:bg-navy-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-navy-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <span className="w-[30px] h-[30px] rounded-lg bg-navy-700 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          <span className="w-8 h-8 rounded-sm bg-navy-700 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
             {initials(restaurant?.name)}
           </span>
           <span className="min-w-0 leading-[1.25]">
             <span className="block text-[13px] font-medium text-white whitespace-nowrap truncate">
               {restaurant?.name ?? 'Your restaurant'}
             </span>
-            <span className="block text-[12px] text-navy-200 whitespace-nowrap truncate">
+            <span className="block text-xs text-navy-200 whitespace-nowrap truncate">
               {metaLine || '—'}
             </span>
           </span>
@@ -167,9 +168,9 @@ const Sidebar = () => {
 
         <button
           onClick={() => signOut()}
-          className="flex items-center gap-3 px-3 py-[9px] rounded-[10px] text-[13.5px] font-medium text-navy-200 hover:bg-navy-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-navy-200 hover:bg-navy-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <Icon name="signout" size={18} />
+          <Icon name="signout" size={20} />
           <span>Sign out</span>
         </button>
       </div>

@@ -17,7 +17,7 @@ interface Props {
  */
 const WindowSelector = ({ value, onChange }: Props) => {
   return (
-    <div role="radiogroup" aria-label="Analytics time window" className="inline-flex rounded-[9px] border border-line bg-surface p-[3px] gap-[2px]">
+    <div role="radiogroup" aria-label="Analytics time window" className="inline-flex rounded-md border border-line bg-surface p-1 gap-1">
       {OPTIONS.map((opt) => {
         const isActive = opt.value === value;
         return (
@@ -27,7 +27,7 @@ const WindowSelector = ({ value, onChange }: Props) => {
             role="radio"
             aria-checked={isActive}
             onClick={() => onChange(opt.value)}
-            className={`px-3 h-[30px] text-[12.5px] font-bold rounded-[7px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 ${
+            className={`px-3 h-8 text-[13px] font-medium rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 ${
               isActive
                 ? 'bg-navy-700 text-white'
                 : 'text-ink-3 hover:text-ink'

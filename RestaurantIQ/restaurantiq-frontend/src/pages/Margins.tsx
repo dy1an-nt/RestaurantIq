@@ -19,12 +19,12 @@ const TABS: { key: TabKey; label: string; subtitle: string }[] = [
   {
     key: 'item',
     label: 'Item Margins',
-    subtitle: 'Profitability by item — margins, repricing opportunities, and top contributors',
+    subtitle: 'Margins by item, repricing opportunities, and top contributors',
   },
   {
     key: 'channel',
     label: 'Channel Margins',
-    subtitle: 'In-house vs DoorDash — true margin after delivery commission · Last 30 days',
+    subtitle: 'In-house and DoorDash margin after delivery commission · Last 30 days',
   },
 ];
 
@@ -33,11 +33,11 @@ const Margins = () => {
   const active = TABS.find((t) => t.key === tab) ?? TABS[0];
 
   return (
-    <div className="max-w-5xl">
-      <div className="mb-[18px] flex items-start justify-between gap-4">
+    <div>
+      <div className="mb-4 flex flex-col sm:flex-row items-start justify-between gap-2 sm:gap-4">
         <div>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Margins</h1>
-          <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">{active.subtitle}</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Margins</h1>
+          <p className="mt-1 text-sm text-ink-3">{active.subtitle}</p>
         </div>
         <LastSyncedIndicator />
       </div>
@@ -55,7 +55,7 @@ const Margins = () => {
               aria-selected={isActive}
               aria-controls="margins-tabpanel"
               onClick={() => setTab(t.key)}
-              className={`px-4 py-2.5 -mb-px border-b-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 rounded-t ${
+              className={`px-4 py-3 -mb-px border-b-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 rounded-t ${
                 isActive
                   ? 'border-navy-700 text-navy-700'
                   : 'border-transparent text-ink-3 hover:text-ink'

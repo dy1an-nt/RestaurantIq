@@ -67,10 +67,10 @@ type FetchState =
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
-const PRIORITY_CONFIG: Record<Priority, { label: string; chip: string; border: string; cardBg: string }> = {
-  high:   { label: 'High priority',   chip: 'bg-neg-bg text-neg border border-neg/30',       border: 'border-l-neg',    cardBg: 'bg-white' },
-  medium: { label: 'Medium priority', chip: 'bg-warn-bg text-warn border border-warn/30',          border: 'border-l-warn',  cardBg: 'bg-white' },
-  low:    { label: 'Low priority',    chip: 'bg-navy-50 text-navy-700 border border-navy-100',     border: 'border-l-navy-200',   cardBg: 'bg-white' },
+const PRIORITY_CONFIG: Record<Priority, { label: string; chip: string }> = {
+  high:   { label: 'High priority',   chip: 'bg-neg-bg text-neg' },
+  medium: { label: 'Medium priority', chip: 'bg-warn-bg text-warn' },
+  low:    { label: 'Low priority',    chip: 'bg-navy-50 text-navy-700' },
 };
 
 // ─── Link config ──────────────────────────────────────────────────────────────
@@ -97,16 +97,16 @@ interface CategoryConfig {
 }
 
 const CATEGORY_CONFIG: Record<InsightCategory, CategoryConfig> = {
-  staffing:          { label: 'Staffing',         icon: <Icon name="store"     size={14} /> },
-  peak_hours:        { label: 'Peak Hours',        icon: <Icon name="analytics" size={14} /> },
-  slow_days:         { label: 'Slow Days',         icon: <Icon name="arrowDown" size={14} /> },
-  sales_anomaly:     { label: 'Sales Anomaly',     icon: <Icon name="attention" size={14} /> },
-  menu_performance:  { label: 'Menu Performance',  icon: <Icon name="star"      size={14} /> },
-  operational:       { label: 'Operational',       icon: <Icon name="sync"      size={14} /> },
-  customer_behavior: { label: 'Customer Behavior', icon: <Icon name="insights"  size={14} /> },
+  staffing:          { label: 'Staffing',         icon: <Icon name="store"     size={16} /> },
+  peak_hours:        { label: 'Peak Hours',        icon: <Icon name="analytics" size={16} /> },
+  slow_days:         { label: 'Slow Days',         icon: <Icon name="arrowDown" size={16} /> },
+  sales_anomaly:     { label: 'Sales Anomaly',     icon: <Icon name="attention" size={16} /> },
+  menu_performance:  { label: 'Menu Performance',  icon: <Icon name="star"      size={16} /> },
+  operational:       { label: 'Operational',       icon: <Icon name="sync"      size={16} /> },
+  customer_behavior: { label: 'Customer Behavior', icon: <Icon name="insights"  size={16} /> },
 };
 
-const FALLBACK_CATEGORY: CategoryConfig = { label: 'General', icon: <Icon name="dot" size={14} /> };
+const FALLBACK_CATEGORY: CategoryConfig = { label: 'General', icon: <Icon name="dot" size={16} /> };
 
 function getCategoryConfig(category: string): CategoryConfig {
   return CATEGORY_CONFIG[category as InsightCategory] ?? FALLBACK_CATEGORY;
@@ -157,10 +157,10 @@ function parseInsights(raw: unknown): Insight[] {
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
 const SkeletonCard = () => (
-  <div className="bg-white rounded-xl border border-line p-5 space-y-4 animate-pulse">
+  <div className="bg-surface rounded-lg shadow-panel p-6 space-y-4 animate-pulse">
     <div className="flex gap-2">
-      <div className="h-5 w-28 bg-navy-50 rounded-full" />
-      <div className="h-5 w-24 bg-navy-50 rounded-full" />
+      <div className="h-5 w-28 bg-navy-50 rounded-sm" />
+      <div className="h-5 w-24 bg-navy-50 rounded-sm" />
     </div>
     <div className="h-5 w-3/4 bg-line rounded" />
     <div className="space-y-2 pt-1">
@@ -168,16 +168,16 @@ const SkeletonCard = () => (
       <div className="h-4 w-full bg-navy-50 rounded" />
       <div className="h-4 w-5/6 bg-navy-50 rounded" />
     </div>
-    <div className="h-9 w-40 bg-navy-50 rounded-lg" />
+    <div className="h-9 w-40 bg-navy-50 rounded-md" />
   </div>
 );
 
 // ─── Explainability bar ─────────────────────────────────────────────
 
 const CONFIDENCE_CHIP: Record<InsightsMeta['confidence'], string> = {
-  high:   'bg-pos-bg text-pos border border-pos/30',
-  medium: 'bg-warn-bg text-warn border border-warn/30',
-  low:    'bg-navy-50 text-navy-700 border border-navy-100',
+  high:   'bg-pos-bg text-pos',
+  medium: 'bg-warn-bg text-warn',
+  low:    'bg-navy-50 text-navy-700',
 };
 
 const ExplainabilityBar = ({ meta }: { meta: InsightsMeta }) => {
@@ -188,7 +188,7 @@ const ExplainabilityBar = ({ meta }: { meta: InsightsMeta }) => {
     `${meta.itemsAnalyzed} item${meta.itemsAnalyzed === 1 ? '' : 's'}`,
   ];
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-ink-3">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs text-ink-3">
       <span className="font-semibold text-ink-2">Analyzed:</span>
       {facts.map((f, i) => (
         <span key={i} className="inline-flex items-center gap-2">
@@ -196,7 +196,7 @@ const ExplainabilityBar = ({ meta }: { meta: InsightsMeta }) => {
           {f}
         </span>
       ))}
-      <span className={`ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${CONFIDENCE_CHIP[meta.confidence]}`}>
+      <span className={`ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-semibold ${CONFIDENCE_CHIP[meta.confidence]}`}>
         {meta.confidence} confidence
       </span>
       <span className="ml-auto text-ink-3">
@@ -214,19 +214,19 @@ const ExecutiveSummary = ({ insights }: { insights: Insight[] }) => {
   const top = insights[0];
 
   return (
-    <div className="bg-navy-700 text-white rounded-xl p-5 space-y-4">
+    <div className="bg-navy-700 text-white rounded-lg p-6 space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-white/60">
+        <h2 className="text-[13px] font-semibold text-white/60">
           What to do next
         </h2>
         <div className="flex gap-2">
           {highCount > 0 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent text-navy-900 text-[11.5px] font-bold">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-accent text-navy-900 text-xs font-semibold">
               {highCount} high priority
             </span>
           )}
           {mediumCount > 0 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-white text-[11.5px] font-bold border border-white/20">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-white/10 text-white text-xs font-semibold border border-white/20">
               {mediumCount} this week
             </span>
           )}
@@ -235,17 +235,14 @@ const ExecutiveSummary = ({ insights }: { insights: Insight[] }) => {
 
       {top && (
         <div className="space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/50">
-            Top priority
-          </p>
-          <p className="text-[15px] font-bold text-white leading-snug">{top.title}</p>
-          <p className="text-[13px] text-white/80 leading-snug">{top.action}</p>
+          <p className="text-xl font-semibold tracking-[-0.02em] text-white leading-snug">{top.title}</p>
+          <p className="text-sm text-white/80">{top.action}</p>
           <Link
             to={getLinkConfig(top.link).to}
-            className="inline-flex items-center gap-1.5 mt-1 px-3 py-1.5 rounded-lg bg-white text-navy-700 text-[12.5px] font-bold hover:bg-white/90 transition-colors"
+            className="inline-flex items-center gap-2 mt-1 px-3 py-1.5 rounded-md bg-white text-navy-700 text-[13px] font-semibold hover:bg-white/90 transition-colors"
           >
             {getLinkConfig(top.link).label}
-            <Icon name="chevron" size={14} className="-rotate-90" />
+            <Icon name="chevron" size={16} className="-rotate-90" />
           </Link>
         </div>
       )}
@@ -257,116 +254,110 @@ const ExecutiveSummary = ({ insights }: { insights: Insight[] }) => {
 
 interface InsightCardProps {
   insight: Insight;
-  rank: number;
   tab: InsightStatus;
   isNew: boolean;
   pending: boolean;
   onSetStatus: (next: InsightStatus) => void;
 }
 
-const InsightCard = ({ insight, rank, tab, isNew, pending, onSetStatus }: InsightCardProps) => {
+const InsightCard = ({ insight, tab, isNew, pending, onSetStatus }: InsightCardProps) => {
   const priorityCfg = PRIORITY_CONFIG[insight.priority] ?? PRIORITY_CONFIG.medium;
   const categoryCfg = getCategoryConfig(insight.category);
   const linkCfg = getLinkConfig(insight.link);
 
   return (
-    <div className={`${priorityCfg.cardBg} rounded-xl border-l-4 ${priorityCfg.border} border border-line flex flex-col`}>
+    <div className="bg-surface rounded-lg shadow-panel flex flex-col">
       {/* Card header — priority + new-since-last-visit + category */}
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-2 flex-wrap">
-        <span className="inline-flex items-center gap-1.5">
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-bold ${priorityCfg.chip}`}>
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between gap-2 flex-wrap">
+        <span className="inline-flex items-center gap-2">
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium ${priorityCfg.chip}`}>
             {priorityCfg.label}
           </span>
           {isNew && (
-            <span className="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold bg-pos-bg text-pos border border-pos/30">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-pos-bg text-pos">
               New
             </span>
           )}
         </span>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-canvas text-ink-2 border border-line">
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-3">
           {categoryCfg.icon}
           {categoryCfg.label}
         </span>
       </div>
 
       {/* Title + one-sentence explanation */}
-      <div className="px-5 pb-3">
-        <div className="flex items-start gap-2">
-          <span className="mt-0.5 text-[11px] font-bold text-ink-3 bg-canvas border border-line rounded px-1.5 py-0.5 flex-shrink-0">
-            #{rank}
-          </span>
-          <h3 className="text-[15px] font-bold text-ink leading-snug">{insight.title}</h3>
-        </div>
-        <p className="text-[13px] text-ink-2 leading-snug mt-2">{insight.explanation}</p>
+      <div className="px-6 pb-3">
+        <h3 className="text-base font-semibold text-ink leading-snug">{insight.title}</h3>
+        <p className="text-sm text-ink-2 mt-2">{insight.explanation}</p>
       </div>
 
       {/* Supporting numbers */}
-      <div className="mx-5 mb-3 bg-canvas rounded-lg px-4 py-3 space-y-1">
-        <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-3">
+      <div className="mx-6 mb-3 bg-canvas rounded-md px-4 py-3 space-y-1">
+        <p className="text-[13px] text-ink-3">
           Supporting numbers
         </p>
-        <p className="text-[13px] font-semibold text-ink leading-snug tnum">{insight.metric}</p>
+        <p className="text-sm font-medium text-ink tnum">{insight.metric}</p>
       </div>
 
       {/* Expected impact */}
-      <div className="mx-5 mb-3 flex items-baseline gap-2">
-        <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-3 flex-shrink-0">
+      <div className="mx-6 mb-3 flex items-baseline gap-2">
+        <p className="text-[13px] text-ink-3 flex-shrink-0">
           Impact
         </p>
-        <p className="text-[13px] font-semibold text-navy-700 leading-snug">{insight.impact}</p>
+        <p className="text-sm font-medium text-ink">{insight.impact}</p>
       </div>
 
       {/* Recommended action + investigate link */}
-      <div className="mt-auto mx-5 mb-4 border-l-2 border-navy-700 pl-3 space-y-2">
+      <div className="mt-auto mx-6 mb-4 space-y-3">
         <div className="space-y-1">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-navy-700">
+          <p className="text-[13px] text-ink-3">
             Recommended action
           </p>
-          <p className="text-[13px] text-ink leading-snug">{insight.action}</p>
+          <p className="text-sm text-ink">{insight.action}</p>
         </div>
         <Link
           to={linkCfg.to}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12.5px] font-bold text-navy-700 hover:bg-navy-50 transition-colors"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-line bg-surface text-[13px] font-medium text-navy-700 hover:bg-navy-50 transition-colors"
         >
           {linkCfg.label}
-          <Icon name="chevron" size={14} className="-rotate-90" />
+          <Icon name="chevron" size={16} className="-rotate-90" />
         </Link>
       </div>
 
       {/* Workflow actions, persisted insights only */}
       {insight.id && (
-        <div className="border-t border-line px-5 py-3 flex items-center gap-2">
+        <div className="border-t border-line px-6 py-3 flex items-center gap-2">
           {tab === 'active' ? (
             <>
               <button
                 onClick={() => onSetStatus('completed')}
                 disabled={pending}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-bold text-pos hover:bg-pos-bg transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-line bg-surface text-[13px] font-medium text-pos hover:bg-pos-bg transition-colors disabled:opacity-60"
               >
-                <Icon name="check" size={14} />
+                <Icon name="check" size={16} />
                 Mark done
               </button>
               <button
                 onClick={() => onSetStatus('dismissed')}
                 disabled={pending}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-bold text-ink-3 hover:bg-canvas transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-line bg-surface text-[13px] font-medium text-ink-3 hover:bg-canvas transition-colors disabled:opacity-60"
               >
-                <Icon name="close" size={14} />
+                <Icon name="close" size={16} />
                 Dismiss
               </button>
             </>
           ) : (
             <>
-              <span className="text-[11.5px] font-medium text-ink-3">
+              <span className="text-xs font-medium text-ink-3">
                 {tab === 'completed' ? 'Completed' : 'Dismissed'}
                 {insight.resolved_at ? ` ${formatGeneratedAt(insight.resolved_at)}` : ''}
               </span>
               <button
                 onClick={() => onSetStatus('active')}
                 disabled={pending}
-                className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface text-[12px] font-bold text-navy-700 hover:bg-navy-50 transition-colors disabled:opacity-60"
+                className="ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-line bg-surface text-[13px] font-medium text-navy-700 hover:bg-navy-50 transition-colors disabled:opacity-60"
               >
-                <Icon name="undo" size={14} />
+                <Icon name="undo" size={16} />
                 Reactivate
               </button>
             </>
@@ -457,7 +448,7 @@ const InsightsPanel = () => {
           : { status: 'data', insights: valid, meta: result?.meta },
       );
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : 'Refresh failed — try again shortly.');
+      setActionError(err instanceof Error ? err.message : 'Refresh failed. Try again shortly.');
     } finally {
       setIsRefreshing(false);
     }
@@ -506,8 +497,8 @@ const InsightsPanel = () => {
       {/* Page header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">AI Insights</h1>
-          <p className="text-[13.5px] font-medium text-ink-3 mt-[5px]">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">AI Insights</h1>
+          <p className="mt-1 text-sm text-ink-3">
             {restaurant ? `${restaurant.name} · ` : ''}Prioritized actions from your last 30 days
           </p>
         </div>
@@ -515,23 +506,23 @@ const InsightsPanel = () => {
           <button
             onClick={() => { void refresh(); }}
             disabled={isRefreshing}
-            className="flex items-center gap-2 h-[38px] px-4 rounded-[9px] border border-line bg-surface text-[13px] font-semibold text-ink-2 hover:bg-canvas transition-colors flex-shrink-0 disabled:opacity-60"
+            className="flex items-center gap-2 h-10 px-4 rounded-md border border-line bg-surface text-[13px] font-semibold text-ink-2 hover:bg-canvas transition-colors flex-shrink-0 disabled:opacity-60"
           >
-            <Icon name="sync" size={15} className={isRefreshing ? 'animate-spin' : ''} />
+            <Icon name="sync" size={16} className={isRefreshing ? 'animate-spin' : ''} />
             {isRefreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         )}
       </div>
 
       {/* Status tabs */}
-      <div className="flex gap-1 bg-canvas border border-line rounded-lg p-1 w-fit">
+      <div className="flex gap-1 bg-canvas border border-line rounded-md p-1 w-fit">
         {STATUS_TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-3.5 py-1.5 rounded-md text-[12.5px] font-bold transition-colors ${
+            className={`px-4 py-1.5 rounded-sm text-[13px] font-medium transition-colors ${
               tab === t.key
-                ? 'bg-surface text-navy-700 shadow-sm border border-line'
+                ? 'bg-surface text-navy-700 shadow-sm'
                 : 'text-ink-3 hover:text-ink-2'
             }`}
           >
@@ -543,8 +534,8 @@ const InsightsPanel = () => {
       {/* Action error — kept out of the main fetch state so a failed button
           click or refresh doesn't wipe the list off the screen. */}
       {actionError && (
-        <div className="flex items-center gap-2 bg-neg-bg border border-neg/30 rounded-lg px-4 py-2.5 text-[12.5px] font-medium text-neg">
-          <Icon name="attention" size={15} className="flex-shrink-0" />
+        <div className="flex items-center gap-2 bg-neg-bg border border-neg/30 rounded-md px-4 py-2 text-[13px] font-medium text-neg">
+          <Icon name="attention" size={16} className="flex-shrink-0" />
           {actionError}
         </div>
       )}
@@ -552,8 +543,8 @@ const InsightsPanel = () => {
       {/* Loading */}
       {fetchState.status === 'loading' && (
         <div className="space-y-6">
-          {tab === 'active' && <div className="bg-navy-700/10 rounded-xl h-[160px] animate-pulse" />}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {tab === 'active' && <div className="bg-navy-700/10 rounded-lg h-[160px] animate-pulse" />}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <SkeletonCard /><SkeletonCard /><SkeletonCard />
           </div>
         </div>
@@ -561,12 +552,12 @@ const InsightsPanel = () => {
 
       {/* Error */}
       {fetchState.status === 'error' && (
-        <div className="bg-white rounded-xl border border-line p-8 text-center space-y-3">
-          <Icon name="attention" size={28} className="text-neg mx-auto" />
+        <div className="bg-surface rounded-lg shadow-panel p-8 text-center space-y-3">
+          <Icon name="attention" size={24} className="text-neg mx-auto" />
           <p className="text-sm font-medium text-neg">{fetchState.message}</p>
           <button
             onClick={() => { load(tab); }}
-            className="px-4 py-2 bg-navy-700 text-white text-sm font-bold rounded-lg hover:bg-navy-800 transition-colors"
+            className="px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors"
           >
             Try again
           </button>
@@ -576,9 +567,9 @@ const InsightsPanel = () => {
       {/* Empty */}
       {fetchState.status === 'empty' && (
         tab !== 'active' ? (
-          <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
-            <Icon name={tab === 'completed' ? 'check' : 'close'} size={32} className="text-ink-3 mx-auto" />
-            <p className="text-base font-bold text-ink-2">
+          <div className="bg-surface rounded-lg shadow-panel p-12 text-center space-y-3">
+            <Icon name={tab === 'completed' ? 'check' : 'close'} size={24} className="text-ink-3 mx-auto" />
+            <p className="text-base font-semibold text-ink-2">
               No {tab} insights
             </p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
@@ -588,24 +579,24 @@ const InsightsPanel = () => {
             </p>
           </div>
         ) : hasEnoughData ? (
-          <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
-            <Icon name="check" size={32} className="text-pos mx-auto" />
-            <p className="text-base font-bold text-ink-2">You're all caught up</p>
+          <div className="bg-surface rounded-lg shadow-panel p-12 text-center space-y-3">
+            <Icon name="check" size={24} className="text-pos mx-auto" />
+            <p className="text-base font-semibold text-ink-2">You're all caught up</p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
               Every recommendation has been actioned. New insights appear automatically after your
               next sync, or hit Refresh to regenerate now.
             </p>
           </div>
         ) : (
-          <div className="bg-white rounded-xl border border-line p-10 text-center space-y-3">
-            <Icon name="insights" size={32} className="text-ink-3 mx-auto" />
-            <p className="text-base font-bold text-ink-2">No insights yet</p>
+          <div className="bg-surface rounded-lg shadow-panel p-12 text-center space-y-3">
+            <Icon name="insights" size={24} className="text-ink-3 mx-auto" />
+            <p className="text-base font-semibold text-ink-2">No insights yet</p>
             <p className="text-sm text-ink-3 max-w-xs mx-auto">
-              Connect your Square POS and sync at least 3 days of sales — AI recommendations appear once there's enough data to analyze.
+              Connect your Square POS and sync at least 3 days of sales. AI recommendations appear once there's enough data to analyze.
             </p>
             <Link
               to="/integrations"
-              className="inline-flex items-center mt-2 px-4 py-2 bg-navy-700 text-white text-sm font-bold rounded-lg hover:bg-navy-800 transition-colors"
+              className="inline-flex items-center mt-2 px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 transition-colors"
             >
               Connect Square
             </Link>
@@ -615,15 +606,14 @@ const InsightsPanel = () => {
 
       {/* Data */}
       {fetchState.status === 'data' && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {tab === 'active' && <ExecutiveSummary insights={fetchState.insights} />}
           {tab === 'active' && fetchState.meta && <ExplainabilityBar meta={fetchState.meta} />}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {fetchState.insights.map((insight, idx) => (
               <InsightCard
                 key={insight.id ?? `${insight.category}-${idx}`}
                 insight={insight}
-                rank={idx + 1}
                 tab={tab}
                 isNew={isNewInsight(insight)}
                 pending={actioningId === insight.id}

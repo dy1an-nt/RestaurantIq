@@ -32,7 +32,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
             users can jump past the nav straight to page content. */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-navy-700 focus:text-white focus:text-sm focus:font-bold"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-navy-700 focus:text-white focus:text-sm focus:font-semibold"
         >
           Skip to content
         </a>
@@ -40,8 +40,10 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
         <div className="flex-1 flex flex-col min-w-0">
           <Topbar />
           <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto px-4 pt-5 pb-8 md:px-8 md:pt-8 md:pb-10 focus:outline-none">
-            <AlertsBanner />
-            {children}
+            <div className="max-w-[1240px] mx-auto">
+              <AlertsBanner />
+              {children}
+            </div>
           </main>
         </div>
       </div>

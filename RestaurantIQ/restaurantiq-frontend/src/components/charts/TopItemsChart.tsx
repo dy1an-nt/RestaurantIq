@@ -29,26 +29,22 @@ const TopItemsChart = ({ data, loading }: Props) => {
   const max = Math.max(...rows.map((r) => r.revenue_cents), 1);
 
   return (
-    <div className="flex flex-col gap-[13px] mt-1.5">
+    <div className="flex flex-col gap-3 mt-2">
       {rows.map((r) => (
         <div
           key={r.name}
-          className="grid items-center gap-[14px]"
-          style={{ gridTemplateColumns: '160px 1fr auto' }}
+          className="grid grid-cols-[minmax(0,140px)_1fr_56px] items-center gap-3"
         >
-          <span className="text-[13px] font-semibold text-ink whitespace-nowrap overflow-hidden text-ellipsis" title={r.name}>
+          <span className="text-[13px] font-medium text-ink whitespace-nowrap overflow-hidden text-ellipsis" title={r.name}>
             {r.name}
           </span>
-          <span className="block h-[14px] bg-canvas rounded-sm overflow-hidden">
+          <span className="block h-3 bg-canvas rounded-sm overflow-hidden">
             <span
-              className="block h-full rounded-sm"
-              style={{
-                width: `${(r.revenue_cents / max) * 100}%`,
-                background: 'linear-gradient(90deg, #2b4a72, #1e3a5f)',
-              }}
+              className="block h-full rounded-sm bg-navy-700"
+              style={{ width: `${(r.revenue_cents / max) * 100}%` }}
             />
           </span>
-          <span className="text-[13px] font-bold text-ink tnum">{formatDollars(r.revenue_cents)}</span>
+          <span className="text-[13px] font-semibold text-ink text-right tnum">{formatDollars(r.revenue_cents)}</span>
         </div>
       ))}
     </div>

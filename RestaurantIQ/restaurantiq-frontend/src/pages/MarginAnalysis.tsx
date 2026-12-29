@@ -60,13 +60,6 @@ interface CategorySectionProps {
   emptyText: string;
 }
 
-const accentBorderClass: Record<CategorySectionProps['accent'], string> = {
-  red: 'border-neg',
-  yellow: 'border-warn',
-  green: 'border-pos',
-  navy: 'border-navy-500',
-};
-
 const accentBadgeClass: Record<CategorySectionProps['accent'], string> = {
   red: 'bg-neg-bg text-neg',
   yellow: 'bg-warn-bg text-warn',
@@ -74,48 +67,52 @@ const accentBadgeClass: Record<CategorySectionProps['accent'], string> = {
   navy: 'bg-navy-100 text-navy-800',
 };
 
+const TH = 'px-4 first:pl-6 last:pr-6 py-3 text-[13px] font-medium text-ink-2 whitespace-nowrap';
+
 const CategorySection = ({ title, description, items, accent, emptyText }: CategorySectionProps) => (
-  <div className="bg-surface border border-line rounded overflow-hidden">
-    <div className={`px-6 py-4 border-l-4 ${accentBorderClass[accent]} flex items-start justify-between`}>
+  <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
+    <div className="px-6 py-4 flex items-start justify-between gap-4">
       <div>
         <h2 className="text-base font-semibold text-ink">{title}</h2>
         <p className="text-sm text-ink-3 mt-0.5">{description}</p>
       </div>
-      <span className={`text-xs font-medium px-2 py-1 rounded-full ${accentBadgeClass[accent]}`}>
-        {items.length} items
+      <span className={`flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium ${accentBadgeClass[accent]}`}>
+        {items.length} item{items.length === 1 ? '' : 's'}
       </span>
     </div>
     {items.length === 0 ? (
       <p className="px-6 py-6 text-sm text-ink-3">{emptyText}</p>
     ) : (
-      <table className="w-full text-left">
-        <thead>
-          <tr className="bg-canvas">
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Item</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Category</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Price</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Cost</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Margin</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">30d Orders</th>
-            <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">30d Profit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id} className="border-t border-line hover:bg-canvas">
-              <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
-              <td className="px-4 py-3 text-sm text-ink-3">{item.category}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.cost_cents)}</td>
-              <td className={`px-4 py-3 text-sm font-semibold ${marginColorClass(item.margin_percent)}`}>
-                {fmtPct(item.margin_percent)}
-              </td>
-              <td className="px-4 py-3 text-sm text-ink-2">{item.orders_30d}</td>
-              <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.profit_30d_cents)}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left whitespace-nowrap [&_td:first-child]:pl-6 [&_td:last-child]:pr-6">
+          <thead>
+            <tr className="bg-navy-50 border-t border-line">
+              <th className={TH}>Item</th>
+              <th className={TH}>Category</th>
+              <th className={`${TH} text-right`}>Price</th>
+              <th className={`${TH} text-right`}>Cost</th>
+              <th className={`${TH} text-right`}>Margin</th>
+              <th className={`${TH} text-right`}>30d Orders</th>
+              <th className={`${TH} text-right`}>30d Profit</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id} className="border-t border-line hover:bg-canvas">
+                <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
+                <td className="px-4 py-3 text-sm text-ink-3">{item.category}</td>
+                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
+                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.cost_cents)}</td>
+                <td className={`px-4 py-3 text-right text-sm font-semibold tnum ${marginColorClass(item.margin_percent)}`}>
+                  {fmtPct(item.margin_percent)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{item.orders_30d}</td>
+                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.profit_30d_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     )}
   </div>
 );
@@ -161,7 +158,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
   if (loading) {
     return (
-      <div className="max-w-5xl space-y-4">
+      <div className="space-y-4">
         <div className="animate-pulse bg-line rounded h-24" />
         <div className="animate-pulse bg-line rounded h-24" />
         <div className="animate-pulse bg-line rounded h-24" />
@@ -209,12 +206,12 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
     .map((item) => ({ name: item.name, profit: item.profit_30d_cents }));
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="space-y-8">
       {!embedded && (
         <header>
-          <h1 className="text-[25px] font-extrabold tracking-[-0.02em] text-ink">Margin Analysis</h1>
-          <p className="mt-[5px] text-[13.5px] font-medium text-ink-3">
-            Profitability by item — margins, repricing opportunities, and top contributors
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Margin Analysis</h1>
+          <p className="mt-1 text-sm text-ink-3">
+            Margins by item, repricing opportunities, and top contributors
           </p>
         </header>
       )}
@@ -236,60 +233,50 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
       {!error && data && !isEmpty && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-surface border border-line rounded p-5">
-              <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">Average Margin</p>
-              <p className={`text-2xl font-bold mt-1 ${averageMarginColor}`}>
-                {fmtPct(data.summary.averageMarginPercent)}
-              </p>
-            </div>
-
-            <div className="bg-surface border border-line rounded p-5">
-              <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">30-Day Profit</p>
-              <p className="text-2xl font-bold mt-1 text-ink">
-                {formatCents(data.summary.totalProfitCents)}
-              </p>
-            </div>
-
-            <div className="bg-surface border border-line rounded p-5">
-              <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">Top Margin Item</p>
-              <p className="text-lg font-bold mt-1 text-ink truncate">
-                {data.summary.bestItem?.name ?? '—'}
-              </p>
-              {data.summary.bestItem && (
-                <p className={`text-sm font-medium ${marginColorClass(data.summary.bestItem.margin_percent)}`}>
-                  {fmtPct(data.summary.bestItem.margin_percent)}
+          {/* Profit and margin lead; the item callouts are supporting detail. */}
+          <div className="bg-surface rounded-lg shadow-panel p-6 grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-6 lg:gap-12">
+            <div className="flex flex-wrap gap-x-12 gap-y-6">
+              <div>
+                <p className="text-sm text-ink-2">30-day profit</p>
+                <p className="mt-1 text-[32px] leading-none font-semibold tracking-[-0.02em] text-ink tnum">
+                  {formatDollars(data.summary.totalProfitCents)}
                 </p>
-              )}
-            </div>
-
-            <div className="bg-surface border border-line rounded p-5">
-              <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">Worst Margin Item</p>
-              <p className="text-lg font-bold mt-1 text-ink truncate">
-                {data.summary.worstItem?.name ?? '—'}
-              </p>
-              {data.summary.worstItem && (
-                <p className="text-sm text-neg font-medium">
-                  {fmtPct(data.summary.worstItem.margin_percent)}
+              </div>
+              <div>
+                <p className="text-sm text-ink-2">Average margin</p>
+                <p className={`mt-1 text-[32px] leading-none font-semibold tracking-[-0.02em] tnum ${averageMarginColor}`}>
+                  {fmtPct(data.summary.averageMarginPercent)}
                 </p>
-              )}
+              </div>
             </div>
-
-            <div className="bg-surface border border-line rounded p-5">
-              <p className="text-xs font-medium text-ink-3 uppercase tracking-wide">Missing Costs</p>
-              <p
-                className={`text-2xl font-bold mt-1 ${
-                  data.summary.missingCosts > 0 ? 'text-warn' : 'text-ink'
-                }`}
-              >
-                {data.summary.missingCosts}
-              </p>
-              <p className="text-xs text-ink-3 mt-1">items without cost data</p>
-            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:border-l lg:border-line lg:pl-12 text-sm">
+              <div className="min-w-0">
+                <dt className="text-ink-3">Best margin</dt>
+                <dd className="mt-1 font-medium text-ink truncate">{data.summary.bestItem?.name ?? '—'}</dd>
+                {data.summary.bestItem && (
+                  <dd className={`tnum ${marginColorClass(data.summary.bestItem.margin_percent)}`}>
+                    {fmtPct(data.summary.bestItem.margin_percent)}
+                  </dd>
+                )}
+              </div>
+              <div className="min-w-0">
+                <dt className="text-ink-3">Lowest margin</dt>
+                <dd className="mt-1 font-medium text-ink truncate">{data.summary.worstItem?.name ?? '—'}</dd>
+                {data.summary.worstItem && (
+                  <dd className={`tnum ${marginColorClass(data.summary.worstItem.margin_percent)}`}>
+                    {fmtPct(data.summary.worstItem.margin_percent)}
+                  </dd>
+                )}
+              </div>
+              <div>
+                <dt className="text-ink-3">Items without a cost</dt>
+                <dd className="mt-1 font-medium text-ink tnum">{data.summary.missingCosts}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div className="bg-surface border border-line rounded p-6">
-            <h2 className="text-lg font-semibold text-ink mb-4">
+          <div className="bg-surface rounded-lg shadow-panel p-6">
+            <h2 className="text-base font-semibold text-ink mb-4">
               Top Items by Profit Contribution (30d)
             </h2>
             {chartData.length === 0 ? (
@@ -299,20 +286,27 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                 <BarChart
                   layout="vertical"
                   data={chartData}
-                  margin={{ left: 16, right: 24, top: 8, bottom: 8 }}
+                  margin={{ left: 0, right: 24, top: 0, bottom: 0 }}
                 >
                   <XAxis
                     type="number"
                     tickFormatter={(v: number) => formatDollars(v)}
-                    tick={{ fontSize: 11 }}
+                    tick={{ fontSize: 12, fill: '#667080' }}
+                    tickLine={false}
+                    axisLine={false}
                   />
                   <YAxis
                     type="category"
                     dataKey="name"
-                    width={140}
-                    tick={{ fontSize: 11 }}
+                    width={120}
+                    tick={{ fontSize: 12, fill: '#667080' }}
+                    tickLine={false}
+                    axisLine={false}
                   />
-                  <Tooltip formatter={(v) => formatCents(Number(v))} />
+                  <Tooltip
+                    formatter={(v) => formatCents(Number(v))}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #e4e7ec', fontSize: '13px' }}
+                  />
                   <Bar dataKey="profit" fill="#1e3a5f" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -321,7 +315,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
           <CategorySection
             title="Negative Margin Items"
-            description="These items cost more than they sell for — fix pricing or costs immediately."
+            description="These items cost more than they sell for. Fix pricing or costs immediately."
             items={data.negativeMarginItems}
             accent="red"
             emptyText="No negative-margin items detected."
@@ -329,7 +323,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
           <CategorySection
             title="Repricing Candidates"
-            description="High-demand items with thin margins — small price increases likely have low customer resistance."
+            description="High-demand items with thin margins. Small price increases likely have low customer resistance."
             items={data.repricingCandidates}
             accent="yellow"
             emptyText="No obvious repricing opportunities identified."
@@ -337,7 +331,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
           <CategorySection
             title="Low Visibility Premium Items"
-            description="High-margin items with low sales — consider featuring on menus, promotions, or staff recommendations."
+            description="High-margin items with low sales. Consider featuring on menus, promotions, or staff recommendations."
             items={data.lowVelocityPremiumItems}
             accent="navy"
             emptyText="No underexposed premium items found."
@@ -345,47 +339,49 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
 
           <CategorySection
             title="Healthy Performers"
-            description="High-margin, high-volume items — your core profitability drivers. Worth protecting and promoting."
+            description="High-margin, high-volume items, your core profitability drivers. Worth protecting and promoting."
             items={data.healthyPerformers}
             accent="green"
             emptyText="Not enough data to identify healthy performers yet."
           />
 
           {data.missingCostItems.length > 0 && (
-            <div className="bg-surface border border-line rounded overflow-hidden">
-              <div className="px-6 py-4 border-l-4 border-line flex items-start justify-between">
+            <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
+              <div className="px-6 py-4 flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-base font-semibold text-ink">Missing Cost Items</h2>
                   <p className="text-sm text-ink-3 mt-0.5">
                     Add item costs to unlock profitability analytics.
                   </p>
                 </div>
-                <span className="text-xs font-medium px-2 py-1 rounded-full bg-navy-50 text-ink-2">
-                  {data.missingCostItems.length} items
+                <span className="flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium bg-navy-50 text-ink-2">
+                  {data.missingCostItems.length} item{data.missingCostItems.length === 1 ? '' : 's'}
                 </span>
               </div>
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-canvas">
-                    <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Item</th>
-                    <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Price</th>
-                    <th className="px-4 py-2 text-xs font-medium text-ink-3 uppercase tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.missingCostItems.map((item) => (
-                    <tr key={item.id} className="border-t border-line hover:bg-canvas">
-                      <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
-                      <td className="px-4 py-3 text-sm text-ink-2">{formatCents(item.price_cents)}</td>
-                      <td className="px-4 py-3">
-                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-navy-50 text-ink-2">
-                          Cost Missing
-                        </span>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left whitespace-nowrap [&_td:first-child]:pl-6 [&_td:last-child]:pr-6">
+                  <thead>
+                    <tr className="bg-navy-50 border-t border-line">
+                      <th className={TH}>Item</th>
+                      <th className={`${TH} text-right`}>Price</th>
+                      <th className={TH}>Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.missingCostItems.map((item) => (
+                      <tr key={item.id} className="border-t border-line hover:bg-canvas">
+                        <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
+                        <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
+                        <td className="px-4 py-3">
+                          <span className="flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium bg-navy-50 text-ink-2">
+                            Cost Missing
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiJson } from '../lib/api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
+import Icon from '../components/Icons';
 
 const STEPS = ['Create Restaurant', 'Connect Square', 'Import Data'] as const;
 
@@ -18,9 +19,7 @@ const StepCircle = ({ index, current }: { index: number; current: number }) => {
   if (done) {
     return (
       <div className="w-8 h-8 rounded-full bg-navy-700 flex items-center justify-center">
-        <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-        </svg>
+        <Icon name="check" size={16} strokeWidth={2.4} className="text-white" />
       </div>
     );
   }
@@ -44,7 +43,7 @@ const Stepper = ({ current }: { current: number }) => (
       <div key={label} className="flex items-center flex-1 last:flex-none">
         <div className="flex flex-col items-center">
           <StepCircle index={i} current={current} />
-          <span className={`mt-1 text-xs font-medium whitespace-nowrap ${i <= current ? 'text-navy-700' : 'text-ink-3'}`}>
+          <span className={`mt-1 text-xs font-medium text-center sm:whitespace-nowrap ${i <= current ? 'text-navy-700' : 'text-ink-3'}`}>
             {label}
           </span>
         </div>
@@ -145,18 +144,18 @@ const Onboarding = () => {
     <div className="min-h-screen flex items-center justify-center bg-canvas">
       <div className="max-w-lg w-full px-4">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-extrabold text-ink">Welcome to RestaurantIQ</h1>
+          <h1 className="text-[32px] leading-tight font-semibold text-ink">Welcome to RestaurantIQ</h1>
           <p className="mt-2 text-sm text-ink-3 max-w-sm mx-auto leading-relaxed">
             Connect Square once and we'll start surfacing your menu analytics automatically.
-            Takes about two minutes — you can change anything later.
+            Takes about two minutes, and you can change anything later.
           </p>
         </div>
 
-        <div className="bg-surface border border-line rounded-xl shadow-sm p-8">
+        <div className="bg-surface rounded-lg shadow-panel p-6 sm:p-8">
           <Stepper current={step} />
 
           {step === 0 && (
-            <form onSubmit={handleCreateRestaurant} className="space-y-5">
+            <form onSubmit={handleCreateRestaurant} className="space-y-6">
               {step1Error && (
                 <div className="bg-neg-bg border border-neg/30 text-neg px-4 py-3 rounded-md text-sm">
                   {step1Error}
@@ -203,7 +202,7 @@ const Onboarding = () => {
           )}
 
           {step === 1 && (
-            <form onSubmit={handleConnectSquare} className="space-y-5">
+            <form onSubmit={handleConnectSquare} className="space-y-6">
               {step2Error && (
                 <div className="bg-neg-bg border border-neg/30 text-neg px-4 py-3 rounded-md text-sm">
                   {step2Error}
@@ -211,7 +210,7 @@ const Onboarding = () => {
               )}
               {/* Where to find these — removes the biggest onboarding unknown. */}
               <div className="bg-navy-50 border border-navy-100 rounded-md px-4 py-3 text-[13px] text-ink-2 leading-relaxed">
-                <p className="font-bold text-ink mb-1">Where do I find these?</p>
+                <p className="font-semibold text-ink mb-1">Where do I find these?</p>
                 In your{' '}
                 <a
                   href="https://developer.squareup.com/apps"
@@ -239,7 +238,7 @@ const Onboarding = () => {
                   onChange={(e) => setLocationId(e.target.value)}
                   className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
                 />
-                <p className="mt-1 text-[12px] text-ink-3">The location whose sales you want to analyze.</p>
+                <p className="mt-1 text-xs text-ink-3">The location whose sales you want to analyze.</p>
               </div>
               <div>
                 <label htmlFor="accessToken" className="block text-sm font-medium text-ink-2">
@@ -256,7 +255,7 @@ const Onboarding = () => {
                   onChange={(e) => setAccessToken(e.target.value)}
                   className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
                 />
-                <p className="mt-1 text-[12px] text-ink-3">Encrypted at rest. We never display it back.</p>
+                <p className="mt-1 text-xs text-ink-3">Encrypted at rest. We never display it back.</p>
               </div>
               <button
                 type="submit"
@@ -270,13 +269,13 @@ const Onboarding = () => {
                 onClick={() => setStep(2)}
                 className="w-full text-sm text-navy-700 hover:underline"
               >
-                Skip for now →
+                Skip for now
               </button>
             </form>
           )}
 
           {step === 2 && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <p className="text-sm text-ink-3">
                 Syncing pulls your Square catalog and the last 30 days of orders so RestaurantIQ can start surfacing analytics and insights.
               </p>
@@ -294,7 +293,7 @@ const Onboarding = () => {
                     onClick={() => navigate('/')}
                     className="w-full px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800"
                   >
-                    Go to dashboard →
+                    Go to dashboard
                   </button>
                 </div>
               ) : (
@@ -311,7 +310,7 @@ const Onboarding = () => {
                     onClick={() => navigate('/')}
                     className="w-full text-sm text-navy-700 hover:underline"
                   >
-                    Skip →
+                    Skip
                   </button>
                 </>
               )}

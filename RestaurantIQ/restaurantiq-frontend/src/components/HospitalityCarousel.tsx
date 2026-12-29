@@ -143,7 +143,7 @@ const HospitalityCarousel = () => {
                 className="block h-full w-full object-cover"
               />
             </div>
-            <figcaption className="flex min-h-[52px] items-center border-t border-white/10 bg-navy-900 px-4 py-3 text-[12.5px] font-semibold text-white/75">
+            <figcaption className="flex min-h-[52px] items-center border-t border-white/10 bg-navy-900 px-4 py-3 text-[13px] text-white/75">
               <span>Illustrative {slide.venue.toLowerCase()} | Photo by{' '}</span>
               <a
                 href={slide.source}
@@ -158,7 +158,7 @@ const HospitalityCarousel = () => {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 py-2">
         <div role="group" className="flex items-center gap-1" aria-label="Choose a slide">
           {SLIDES.map((slide, index) => (
             <button
@@ -195,9 +195,9 @@ const HospitalityCarousel = () => {
             type="button"
             aria-label={playbackPaused ? 'Play slideshow' : 'Pause slideshow'}
             onClick={togglePlayback}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-md px-3 text-[13px] font-bold text-ink-2 hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-md px-3 text-[13px] font-medium text-ink-2 hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2"
           >
-            <Icon name={playbackPaused ? 'play' : 'pause'} size={17} />
+            <Icon name={playbackPaused ? 'play' : 'pause'} size={16} />
             <span>{playbackPaused ? 'Play slideshow' : 'Pause slideshow'}</span>
           </button>
         </div>
