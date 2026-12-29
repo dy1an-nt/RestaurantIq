@@ -38,8 +38,9 @@
 ## Scope
 
 - **One location per account.** No multi-location support.
-- **Square (POS) + DoorDash (delivery) only.** No other POS or delivery
-  integrations.
+- **Square is the only working integration.** DoorDash is planned. Its order and
+  menu API is only open to approved partners, so new stores can't connect it yet.
+  No other POS or delivery integrations.
 - **Manual credential entry.** Onboarding takes a Square Location ID + Access
   Token directly (no hosted OAuth redirect flow yet). Tokens are AES-256-GCM
   encrypted at rest.
