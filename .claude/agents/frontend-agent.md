@@ -58,11 +58,14 @@ Frontend-only edges not in the catalog:
 
 ## Tailwind conventions
 
-- **Buttons**: `px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 disabled:opacity-50` (primary), `bg-gray-900 hover:bg-gray-800` (action), `bg-white border` (secondary).
-- **Cards**: `bg-white rounded-xl shadow p-6 space-y-4`.
-- **Inputs**: `mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-indigo-500 focus:border-indigo-500`.
-- **Pills**: small inline-flex spans with `bg-X-100 text-X-700` color pairs (see `Pill` in `Integrations.tsx`).
-- **Loading state**: `<div className="p-8 text-sm text-gray-500">Loading…</div>` — keep it consistent across `ProtectedRoute` and `RequireRestaurant`.
+Follow **Design Guidelines** in `RestaurantIQ/CLAUDE.md`. Use the color tokens in `tailwind.config.js` (`navy`, `accent`, `ink`, `line`, `surface`, `canvas`, `pos`, `neg`, `warn`), not Tailwind's default palettes.
+
+- **Buttons**: `px-4 py-2 bg-navy-700 text-white text-sm font-medium rounded-md hover:bg-navy-800 disabled:opacity-50` (primary), `px-4 py-2 bg-white border border-line text-ink-2 text-sm font-medium rounded-md hover:bg-canvas disabled:opacity-50` (secondary).
+- **Cards**: `bg-surface border border-line rounded p-5`.
+- **Inputs**: `mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50`.
+- **Tags**: `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium` plus a status pair: `bg-pos-bg text-pos`, `bg-warn-bg text-warn`, or `bg-neg-bg text-neg`. Always include a text label. Plain `rounded` is 10px in this theme, which turns a tag this small into a pill.
+- **Accent orange**: small marks only, such as a badge or alert dot. Never a large fill, and never text on white.
+- **Loading state**: `<div className="p-8 text-sm text-ink-3">Loading…</div>`. Keep it consistent across `ProtectedRoute` and `RequireRestaurant`.
 
 ## Recharts (when you get there)
 

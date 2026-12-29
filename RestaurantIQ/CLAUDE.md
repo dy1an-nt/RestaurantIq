@@ -86,6 +86,7 @@ the summary must say so explicitly. "Should work" is a banned phrase.
 5. The changed flow was **exercised, not just compiled**: hit the endpoint with
    `curl`, load the page. If it wasn't run, the summary states exactly what
    wasn't run and why.
+   Visual changes also need the screenshot check under **Design Guidelines**.
 6. The full diff was re-read top to bottom after the last edit.
 7. Invariants re-checked against the diff: tenant scoping present, `{ data, error }`
    shape intact, money still integer cents, any migration numbered + idempotent.
@@ -151,6 +152,64 @@ calling it done. Spawning agents costs real usage; spend it where isolation or
 an adversarial second reader actually adds something. One exception is not
 negotiable: anything touching auth, tenant scoping, or money handling gets a
 real `qa-agent` security pass regardless of size.
+
+## Design Guidelines
+
+These apply to every change that affects what a user sees.
+
+### Corner radius and shapes
+
+1. Use different corner radii for components of different sizes.
+2. Adjust inner corner radii based on the outer corner radius and spacing.
+3. Don't make all buttons and tags pill-shaped.
+4. Keep the corner radius consistent for components of the same type.
+
+### Spacing and white space
+
+5. Prioritize these pixel spacings: 4, 8, 12, 16, 24, 32, 48.
+6. Spacing within a group should be smaller than spacing between groups.
+7. Text must not sit flush against card edges.
+8. Avoid large areas of pointless white space.
+
+### Alignment and layout
+
+9. Strictly align headings, body text, icons, and buttons.
+10. Standardize icon size, stroke weight, and text spacing.
+11. Use indentation to distinguish menu levels.
+12. Don't make all content into cards of the same size.
+
+### Typography and information hierarchy
+
+13. Every section needs a clear visual focal point.
+14. Avoid bolding all text at once.
+15. Secondary text should be de-emphasized but still clearly readable.
+16. Highlight key numbers and align numbers consistently.
+
+### Color and decoration
+
+17. Don't default to blue-purple gradients and glow effects.
+18. Don't give every icon a colored background.
+19. Reduce nested cards and redundant borders.
+20. Keep shadows soft and natural; avoid heavy shadows.
+21. Don't rely on color alone to distinguish different states.
+
+### Product identity
+
+22. Avoid cookie-cutter homepage design templates.
+23. Choose a design style based on the product's purpose.
+24. Use real content; don't make up data and features.
+25. Keep the brand, typography, and interaction style consistent.
+
+### Visual check before delivery
+
+Checking the code is not enough to call a visual change done.
+
+1. Open the changed pages in a browser and take actual screenshots at computer,
+   tablet, and phone sizes.
+2. Check each screenshot for corner radius, spacing, alignment, visual focal
+   points, decoration, information density, color, multi-screen adaptation, and
+   product identity.
+3. Fix any issues you find, then take new screenshots and check again.
 
 ## Code Conventions
 
