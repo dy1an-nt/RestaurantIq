@@ -51,7 +51,7 @@ erDiagram
         uuid id PK
         uuid order_id FK
         uuid menu_item_id "nullable FK"
-        int quantity
+        numeric quantity "fractional when sold by weight"
         int unit_price_cents
     }
     DAILY_SUMMARIES {
@@ -59,7 +59,7 @@ erDiagram
         uuid restaurant_id FK
         uuid menu_item_id "nullable FK — ON DELETE SET NULL"
         date date
-        int total_quantity
+        numeric total_quantity
         int total_revenue_cents
         int total_orders
     }
@@ -104,6 +104,7 @@ erDiagram
         timestamptz last_attempted_at
         text last_error
         timestamptz locked_at "non-null while sync holds the lock"
+        uuid locked_by "attempt that holds the lock"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -229,7 +230,7 @@ Storage is cheap. Joins on hot paths compound at scale.
 | `integration_sync_status` | One per (restaurant, provider) | `UPDATE` in-place | Current health snapshot + per-restaurant mutex |
 | `sync_jobs` | One per sync attempt, growing | `INSERT` only | Durable audit log + retry queue |
 
-The `locked_at` column on `integration_sync_status` is the per-restaurant mutex. Lock acquisition is a single conditional `UPDATE … WHERE locked_at IS NULL OR locked_at < NOW() - interval '10 minutes'`. Postgres row-level locking serializes concurrent writers, so exactly one instance acquires the lock. The stale-window condition lets a crashed process's lock be reclaimed rather than wedging forever.
+The `locked_at` column on `integration_sync_status` is the per-restaurant mutex. Lock acquisition is a single conditional `UPDATE … WHERE locked_at IS NULL OR locked_at < NOW() - interval '10 minutes'`. Postgres row-level locking serializes concurrent writers, so exactly one instance acquires the lock. The stale-window condition lets a crashed process's lock be reclaimed rather than wedging forever. Each acquisition writes a new `locked_by` token, and release only matches that token, so an attempt that lost a stale lock cannot free the new holder's.
 
 Retries live entirely in `sync_jobs` as rows with `status = 'pending_retry'` and a non-null `next_retry_at`. The scheduler picks them up on the next tick. There are no `setTimeout`s and no in-memory queues — retries survive crashes and rolling deploys. Backoff schedule: 0 s → 1 m → 5 m → 15 m → 60 m → `failed_permanently`. Auth failures go straight to `failed_permanently`; there is no point retrying a dead credential.
 
@@ -275,3 +276,7 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 021 | `chat_conversations` | New tables: `chat_conversations` + `chat_messages` for persistent AI chat |
 | 022 | `forecast_cache` | New table: cached purchasing forecast payloads |
 | 023 | `alerts_type_check_chat` | Extend `alerts.type` CHECK to include `chat_flagged` |
+| 029 | `revoke_public_api_access` | Row-level security on `schema_migrations`; revoke `anon` and `authenticated` on all public tables |
+| 030 | `sync_lock_owner` | Add `integration_sync_status.locked_by` |
+| 031 | `orders_unique_external_id` | `UNIQUE (restaurant_id, source, external_id)` on `orders`, replacing the index from 015 |
+| 032 | `ingest_orders_function` | `ingest_orders` SQL function; quantities become `NUMERIC` |

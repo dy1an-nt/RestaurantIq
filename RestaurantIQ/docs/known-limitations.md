@@ -20,9 +20,11 @@
 - **Aggregation is computed app-side.** Fine for a pilot-scale restaurant
   (thousands of orders/month); a very high-volume location (tens of thousands/
   month) would pull a lot of rows to aggregate. *(Review M1.)*
-- **Ingestion is not transactional.** A crash mid-sync could in principle leave
-  partially-written data for that sync. Re-running the sync is idempotent and
-  self-heals. *(Review H3.)*
+- **Ingestion is transactional per batch, not per sync.** Each batch of up to
+  1,000 orders is saved with its line items or not at all, and the next sync
+  picks up the rest. Orders that lost their line items before migration 032 are
+  repaired only if the provider returns them again. A normal sync looks back one
+  day, so older ones need a backfill. *(Review H3.)*
 
 ## Scope
 

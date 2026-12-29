@@ -21,6 +21,7 @@ block, add it to this list in the same PR. Paths are under
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
 | Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
 | Get a usable provider access token before a sync | `ensureFreshToken(restaurant, provider)` with the provider's `TokenProvider` (`SQUARE_TOKENS`, `DOORDASH_TOKENS`). A new integration adds its own `TokenProvider` rather than its own refresh function | backend `services/ingestion/ensureFreshToken.ts` |
+| Multiply a quantity by a price in cents | `lineCents(quantity, unitCents)`, which matches Postgres `round(quantity * cents)` | backend `lib/lineCents.ts` |
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
 | Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
@@ -90,6 +91,17 @@ block, add it to this list in the same PR. Paths are under
 - **Migrations go through the tracked runner and must be idempotent where practical**
   (`IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS … ADD`). Number each file and apply it
   with `npm run migrate`; never hand-paste production changes into the SQL editor.
+- **Two API requests are two transactions.** Saving a parent and then its children
+  in separate `supabase` calls leaves the parent alone if the second call fails,
+  and a retry that skips existing parents never adds the children. Write both in
+  one SQL function and call it with `supabase.rpc()`. (`ingest_orders`, migration
+  032, bug #20.)
+- **Quantities can be fractional, money cannot.** Square sells by weight, so
+  `order_items.quantity` and `daily_summaries.total_quantity` are `NUMERIC`. Round
+  each line to a whole cent before summing: `lineCents` in TypeScript,
+  `round(quantity::numeric * cents)` in SQL. A bare `Math.round(quantity * cents)`
+  is a cent short on some lines, because 1.005 * 100 is 100.49999999999999. Never
+  cast a quantity to an integer type.
 
 ## Async & scheduling
 

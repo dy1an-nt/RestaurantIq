@@ -221,3 +221,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** Replaced the image with a brand-free cafe interior, reviewed the final crop at full resolution, and labeled carousel captions as illustrative. The asset manifest now records the source, photographer, transformation, and rights-review caveat.
 
 **Lesson.** Copyright permission is only one part of visual-asset clearance. Inspect the exact shipped crop for third-party marks and identifiable people, and avoid imagery that could suggest an unaffiliated venue endorses the product.
+
+---
+
+### 20. One item sold by weight lost the line items of a whole sync
+
+**Symptom.** Found in a database audit, by running the real ingest code against a local Postgres. Three orders were synced, one with quantity `0.5`. The sync failed with three orders stored and no line items. The retry reported success with 0 new orders, and the line items never arrived.
+
+**Diagnosis.** Two faults combined. `order_items.quantity` was an integer, so Postgres rejected the whole line-item insert. The orders had already been saved by an earlier request, and the retry skipped every order that already existed. The docs said a re-run repaired this. It did not.
+
+**Fix.** Migration 032 makes quantities `NUMERIC` and adds `ingest_orders`, which saves orders and lines in one transaction and adds lines to any stored order in the batch that has none.
+
+**Lesson.** Idempotent is not the same as self-healing. A retry that skips what exists has to check that what exists is complete.

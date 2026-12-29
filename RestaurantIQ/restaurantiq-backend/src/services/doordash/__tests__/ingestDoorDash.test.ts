@@ -17,7 +17,8 @@
  */
 jest.mock('../../../db', () => {
   const { createFakeSupabase: make } = require('../../ingestion/__tests__/fakeSupabase');
-  return { supabase: make() };
+  const { withIngestRpc } = require('../../ingestion/__tests__/fakeIngestRpc');
+  return { supabase: withIngestRpc(make()) };
 });
 
 const generateAlertsMock = jest.fn();
