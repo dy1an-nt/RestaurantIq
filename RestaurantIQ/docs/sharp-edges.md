@@ -95,6 +95,12 @@ block, add it to this list in the same PR. Paths are under
   `authenticated` by name, so anyone with the public key can call it. Revoke all
   three, then grant `service_role`. (Migration 028, checked by
   `analyticsFunctions.dbtest.ts`.)
+- **Rebuild a daily total from whole days only.** A window that starts at "now minus
+  30 days" starts partway through a day. Reading orders from that instant and then
+  replacing the row for that date overwrites a full day with part of one, on every
+  run. Pass dates (`YYYY-MM-DD`) and read from midnight to the next midnight. Test
+  with a clock that is not midnight, because midnight hides this. (`recomputeRange`
+  in `services/ingestion/persistence.ts`, bug #21 in `bugs.md`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 - **An upsert overwrites every column it is sent.** A sync that includes a

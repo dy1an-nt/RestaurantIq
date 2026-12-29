@@ -243,3 +243,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** Migration 032 makes quantities `NUMERIC` and adds `ingest_orders`, which saves orders and lines in one transaction and adds lines to any stored order in the batch that has none.
 
 **Lesson.** Idempotent is not the same as self-healing. A retry that skips what exists has to check that what exists is complete.
+
+---
+
+### 21. Every sync erased the oldest day of sales history
+
+**Symptom.** Found in a code review, then reproduced with tests. Daily totals older than 30 days went missing or came out too low, so the 90-day view undercounted. In a simulated 45 days of daily syncs, all 15 days that were 30 or more days old were gone.
+
+**Diagnosis.** Each sync rebuilt `daily_summaries` from orders placed after "now minus 30 days", an instant partway through a day. It then replaced and pruned rows by date, so that first day was rewritten from only its later orders, or deleted if it had none. The window moves forward daily, so each day was damaged as it reached the edge and never rebuilt. The existing tests set the clock to midnight, the one time the first day is whole.
+
+**Fix.** `recomputeRange` takes dates instead of instants and reads from midnight to the next midnight, so it cannot be given part of a day. The new tests set the clock to 15:30. The orders were never touched, so damaged days inside the 90-day window can be rebuilt by clearing `restaurants.summaries_covered_from` and syncing.
+
+**Lesson.** When a write replaces a whole bucket, the read that feeds it has to cover the whole bucket. A test clock set to a round value can hide the boundary it is meant to check.
