@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../components/auth/AuthContext';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 import { useDevMode } from '../lib/useDevMode';
+import { useLeave } from '../lib/useLeave';
 import Icon from '../components/Icons';
 
 /**
@@ -20,12 +21,13 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 );
 
 const Settings = () => {
-  const { user, signOut } = useAuth();
+  const { user, isDemo } = useAuth();
+  const leave = useLeave();
   const { restaurant } = useRestaurant();
   const [devMode, setDevMode] = useDevMode();
 
-  const posStatus = restaurant?.pos_connected ? 'Square connected' : 'Not connected';
-  const deliveryStatus = restaurant?.delivery_connected ? 'DoorDash connected' : 'Not connected';
+  const posStatus = isDemo ? 'Sample data' : restaurant?.pos_connected ? 'Square connected' : 'Not connected';
+  const deliveryStatus = isDemo ? 'Sample data' : restaurant?.delivery_connected ? 'DoorDash connected' : 'Not connected';
 
   return (
     <div className="max-w-2xl">
@@ -91,11 +93,11 @@ const Settings = () => {
       </section>
 
       <button
-        onClick={() => signOut()}
+        onClick={() => void leave()}
         className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-line text-sm font-medium text-ink-2 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500"
       >
         <Icon name="signout" size={16} />
-        Sign out
+        {isDemo ? 'Exit demo' : 'Sign out'}
       </button>
     </div>
   );

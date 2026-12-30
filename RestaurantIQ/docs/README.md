@@ -34,6 +34,7 @@ Documentation for how RestaurantIQ is designed, operated, and improved. Start wi
 |---|---|
 | [`deployment.md`](deployment.md) | Render + Vercel deployment guide: env vars, CORS wiring, build/start commands |
 | [`operations.md`](operations.md) | Backup, recovery, and disaster-recovery runbook |
+| [`demo.md`](demo.md) | The public read-only demo: how to turn it on, how it works, and its limits |
 
 ## Historical build record
 

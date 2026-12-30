@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { createRemoteJWKSet, jwtVerify, JWTPayload } from 'jose';
 import jwt from 'jsonwebtoken';
+import { admitDemo, isDemoToken } from './demo';
 
 interface AuthRequest extends Request {
   user?: JWTPayload;
@@ -82,6 +83,8 @@ export const authMiddleware = async (
   }
 
   const token = authHeader.substring(7);
+  if (isDemoToken(token)) return admitDemo(req, res, next);
+
   const mode = getMode();
 
   if (mode === 'unconfigured') {

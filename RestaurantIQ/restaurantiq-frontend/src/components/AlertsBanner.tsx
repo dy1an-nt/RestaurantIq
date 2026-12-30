@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
+import { DEMO_READ_ONLY } from '../lib/demo';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -49,7 +50,7 @@ async function maybeNotify(count: number): Promise<void> {
 // ─── Component ─────────────────────────────────────────────────────────────────
 
 const AlertsBanner = () => {
-  const { session } = useAuth();
+  const { session, isDemo } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -74,8 +75,9 @@ const AlertsBanner = () => {
         const count = alerts.filter((a) => !a.is_read).length;
         setUnreadCount(count);
 
-        // Browser push notification — only for authenticated users
-        await maybeNotify(count);
+        // Browser push notification, for signed-in owners. Asking a demo
+        // visitor for notification permission would only get in the way.
+        if (!isDemo) await maybeNotify(count);
       } catch (err: unknown) {
         if (cancelled) return;
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -87,7 +89,7 @@ const AlertsBanner = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [session]);
+  }, [session, isDemo]);
 
   const handleDismissAll = async () => {
     if (!session || isDismissing) return;
@@ -108,7 +110,7 @@ const AlertsBanner = () => {
       // Server or network failure: roll back the optimistic update.
       setDismissed(priorDismissed);
       setUnreadCount(priorCount);
-      setDismissError('Failed to dismiss alerts. Please try again.');
+      setDismissError(isDemo ? DEMO_READ_ONLY : 'Failed to dismiss alerts. Please try again.');
     } finally {
       setIsDismissing(false);
     }

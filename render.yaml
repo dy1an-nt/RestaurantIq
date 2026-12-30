@@ -58,6 +58,11 @@ services:
       - key: DATABASE_URL
         sync: false
 
+      # --- Public demo. Set to true to create the sample restaurant on boot and
+      # open it to visitors. See RestaurantIQ/docs/demo.md. ---
+      - key: DEMO_ENABLED
+        sync: false
+
       # --- Integrations. Only needed once a real merchant is connected. ---
       # Switch to production once a real merchant is connected.
       - key: SQUARE_ENVIRONMENT

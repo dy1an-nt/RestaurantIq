@@ -27,6 +27,7 @@ import advisorRouter from './routes/advisor';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { startScheduler, stopScheduler } from './services/scheduler';
+import { startDemoRefresh, stopDemoRefresh } from './services/demo/refreshDemo';
 
 const env = loadEnv();
 
@@ -105,6 +106,7 @@ app.listen(port, () => {
   // The scheduler attempts leader election (Postgres advisory lock via pg.Client)
   // and only dispatches syncs when this instance holds the lock.
   startScheduler();
+  startDemoRefresh();
 });
 
 // Graceful shutdown: release the advisory lock so a standby instance can take
@@ -113,6 +115,7 @@ const shutdown = async (signal: string): Promise<void> => {
   console.error(
     JSON.stringify({ event: 'SHUTDOWN', ts: new Date().toISOString(), signal }),
   );
+  stopDemoRefresh();
   await stopScheduler();
   // Flush buffered events before exiting, or the error that caused the crash
   // is discarded with the process.

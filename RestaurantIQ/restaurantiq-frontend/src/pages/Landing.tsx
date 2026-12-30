@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { apiUrl } from '../lib/api';
 import Logo from '../components/Logo';
 import Icon, { IconName } from '../components/Icons';
 import RevenueTrendChart from '../components/charts/RevenueTrendChart';
@@ -66,6 +68,9 @@ const TopNav = () => (
         ))}
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <Link to="/demo" className="hidden sm:block px-3 text-sm font-semibold text-ink-2 hover:text-ink whitespace-nowrap">
+          View demo
+        </Link>
         <Link to="/login" className="px-3 text-sm font-semibold text-ink-2 hover:text-ink whitespace-nowrap">
           Sign in
         </Link>
@@ -114,10 +119,11 @@ const Hero = () => (
               Join the pilot
               <Icon name="arrowUp" size={16} className="rotate-90" />
             </Link>
-            <a href={WALKTHROUGH_HREF} className="inline-flex items-center justify-center h-12 px-6 rounded-md border border-line text-ink font-bold text-[15px] hover:bg-canvas hover:border-ink-3 transition-colors">
-              Request walkthrough
-            </a>
+            <Link to="/demo" className="inline-flex items-center justify-center h-12 px-6 rounded-md border border-line text-ink font-bold text-[15px] hover:bg-canvas hover:border-ink-3 transition-colors">
+              View demo
+            </Link>
           </div>
+          <p className="mt-3 text-sm text-ink-3">The demo uses sample data. No account needed.</p>
           <dl className="grid grid-cols-3 gap-4 mt-8 max-w-[440px]">
             {[
               ['30 days', 'default view'],
@@ -320,17 +326,27 @@ const Footer = () => (
   </footer>
 );
 
-const Landing = () => (
-  <div className="bg-surface text-ink min-h-screen">
-    <TopNav />
-    <Hero />
-    <PilotBar />
-    <ProductSection />
-    <WorkflowSection />
-    <AnalyticsShowcase />
-    <FinalCTA />
-    <Footer />
-  </div>
-);
+const Landing = () => {
+  // The backend sleeps when idle and takes up to a minute to wake. Start it now,
+  // so it is ready by the time a visitor clicks View demo or Sign in.
+  useEffect(() => {
+    fetch(apiUrl('/health')).catch(() => {
+      /* only a head start: the next page handles a server that is down */
+    });
+  }, []);
+
+  return (
+    <div className="bg-surface text-ink min-h-screen">
+      <TopNav />
+      <Hero />
+      <PilotBar />
+      <ProductSection />
+      <WorkflowSection />
+      <AnalyticsShowcase />
+      <FinalCTA />
+      <Footer />
+    </div>
+  );
+};
 
 export default Landing;

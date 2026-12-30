@@ -4,6 +4,7 @@ import { useAuth } from './auth/AuthContext';
 import { useRestaurant } from './restaurant/RestaurantContext';
 import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { useDevMode } from '../lib/useDevMode';
+import { useLeave } from '../lib/useLeave';
 import Icon, { IconName } from './Icons';
 import Logo from './Logo';
 
@@ -62,7 +63,8 @@ function initials(name: string | undefined): string {
 }
 
 const Sidebar = () => {
-  const { signOut } = useAuth();
+  const { isDemo } = useAuth();
+  const leave = useLeave();
   const { restaurant } = useRestaurant();
   const unread = useUnreadAlerts();
   const [devMode] = useDevMode();
@@ -76,7 +78,7 @@ const Sidebar = () => {
       ?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [pathname]);
 
-  const source = restaurant?.pos_connected ? 'Square' : 'Not connected';
+  const source = isDemo ? 'Sample data' : restaurant?.pos_connected ? 'Square' : 'Not connected';
   const metaLine = [restaurant?.location, source].filter(Boolean).join(' · ');
 
   const sections = devMode ? [...navSections, developerSection] : navSections;
@@ -167,11 +169,11 @@ const Sidebar = () => {
         </NavLink>
 
         <button
-          onClick={() => signOut()}
+          onClick={() => void leave()}
           className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-navy-200 hover:bg-navy-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Icon name="signout" size={20} />
-          <span>Sign out</span>
+          <span>{isDemo ? 'Exit demo' : 'Sign out'}</span>
         </button>
       </div>
     </aside>

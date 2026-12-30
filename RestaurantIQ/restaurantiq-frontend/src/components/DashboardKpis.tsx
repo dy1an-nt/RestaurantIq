@@ -105,7 +105,7 @@ const DashboardKpis = () => {
           <Figure
             label="Total orders"
             value={orders.toLocaleString('en-US')}
-            tooltip="Number of orders in the last 30 days across all connected channels (Square + DoorDash)."
+            tooltip="Number of orders in the last 30 days across all sales channels."
           />
           <Figure
             label="Average order"

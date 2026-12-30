@@ -49,6 +49,7 @@ process.env.USE_MOCK = 'true';
 // Imported AFTER USE_MOCK is set (these read env lazily, but this keeps intent clear).
 import { supabase } from '../db';
 import { encryptToken } from '../lib/tokenCrypto';
+import { DEMO_RESTAURANT_ID } from '../services/demo/demoAccount';
 import { ingestDoorDash } from '../services/doordash/ingestDoorDash';
 
 const SANDBOX_STORE_ID = process.env.DOORDASH_STORE_ID ?? 'st_sandbox_demo';
@@ -61,6 +62,8 @@ async function resolveRestaurantId(): Promise<string> {
   const { data, error } = await supabase
     .from('restaurants')
     .select('id, name')
+    // Marking the public demo connected would make the scheduler sync it.
+    .neq('id', DEMO_RESTAURANT_ID)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();

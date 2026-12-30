@@ -11,7 +11,7 @@ import DailyCapBanner from '../components/chat/DailyCapBanner';
 import Icon from '../components/Icons';
 
 export default function Chat() {
-  const { session } = useAuth();
+  const { session, isDemo } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -44,6 +44,18 @@ export default function Chat() {
     }
     return () => { cancelled = true; };
   }, [session]);
+
+  // The demo holds one saved conversation. Open it, since visitors can't start one.
+  const demoConversationId = isDemo ? conversations[0]?.id : undefined;
+  useEffect(() => {
+    if (!demoConversationId) return;
+    let cancelled = false;
+    setActiveId(demoConversationId);
+    getMessages(demoConversationId)
+      .then(({ messages: msgs }) => { if (!cancelled) setMessages(msgs); })
+      .catch(() => { if (!cancelled) setError('Failed to load messages'); });
+    return () => { cancelled = true; };
+  }, [demoConversationId]);
 
   async function selectConversation(id: string) {
     if (!session) return;
@@ -129,7 +141,8 @@ export default function Chat() {
         <div className="p-3 border-b border-line-2">
           <button
             onClick={handleNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors"
+            disabled={isDemo}
+            className="w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-navy-700 text-white text-sm font-medium hover:bg-navy-800 transition-colors"
           >
             <Icon name="chat" size={16} />
             New Chat
@@ -210,7 +223,7 @@ export default function Chat() {
               )}
             </div>
 
-            <DailyCapBanner />
+            {!isDemo && <DailyCapBanner />}
 
             {error && (
               <div className="mx-4 mt-2 px-3 py-2 rounded-md bg-neg-bg text-xs text-neg">{error}</div>
@@ -224,7 +237,11 @@ export default function Chat() {
               <MessageThread messages={messages} isLoading={sending} />
             )}
 
-            <Composer onSend={handleSend} disabled={sending || capHit || loadingMsgs} />
+            <Composer
+              onSend={handleSend}
+              disabled={isDemo || sending || capHit || loadingMsgs}
+              placeholder={isDemo ? 'This is a saved example. Create an account to ask your own questions.' : undefined}
+            />
           </>
         )}
       </div>

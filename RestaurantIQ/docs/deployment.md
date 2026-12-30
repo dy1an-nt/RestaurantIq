@@ -110,6 +110,9 @@ RATE_LIMIT_MAX_REQUESTS=50
 # Health-check version string (optional; defaults to package.json version)
 APP_VERSION=1.0.0
 
+# Public read-only demo (optional). See docs/demo.md before turning it on.
+DEMO_ENABLED=false
+
 # Error tracking (optional; leave SENTRY_DSN unset to disable Sentry)
 SENTRY_DSN=https://public@example.ingest.sentry.io/project
 SENTRY_ENVIRONMENT=production

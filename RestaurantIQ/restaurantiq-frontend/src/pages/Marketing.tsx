@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiJson } from '../lib/api';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 import Icon from '../components/Icons';
+import { useAuth } from '../components/auth/AuthContext';
 
 interface MenuItem {
   id: string;
@@ -23,6 +24,21 @@ interface MarketingResult {
   hashtags: string[];
   promoIdeas: PromoIdea[];
 }
+
+/** Saved example for the demo, where generating is turned off. */
+const DEMO_ITEM = 'Truffle Fries';
+const DEMO_RESULT: MarketingResult = {
+  captions: [
+    'Crispy, golden, and gone before the burgers land. Truffle Fries, $12.',
+    'You said you would share the Truffle Fries. We have all told that lie.',
+    'Friday plan: one table, two forks, Truffle Fries first.',
+  ],
+  hashtags: ['TheRusticFork', 'TruffleFries', 'AustinEats'],
+  promoIdeas: [
+    { title: 'Monday fries', description: 'Offer Truffle Fries at a lower price with any main on Mondays, the quietest day of the week.' },
+    { title: 'Start with fries', description: 'Have servers suggest Truffle Fries while the table reads the menu. They keep most of their price after food cost.' },
+  ],
+};
 
 const TONES = ['casual', 'hype', 'premium', 'family-friendly', 'trendy', 'late-night'] as const;
 const PLATFORMS = ['instagram', 'twitter', 'facebook', 'tiktok', 'general'] as const;
@@ -142,13 +158,14 @@ const ResultsPanel = ({ result }: { result: MarketingResult }) => {
 // ---------------------------------------------------------------------------
 const Marketing = () => {
   const { restaurant } = useRestaurant();
+  const { isDemo } = useAuth();
 
   const [menuItems, setMenuItems] = useState<MenuItem[] | null>(null);
   const [menuItemsError, setMenuItemsError] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string>('');
   const [tone, setTone] = useState<string>('casual');
   const [platform, setPlatform] = useState<string>('instagram');
-  const [result, setResult] = useState<MarketingResult | null>(null);
+  const [result, setResult] = useState<MarketingResult | null>(isDemo ? DEMO_RESULT : null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
 
@@ -168,7 +185,8 @@ const Marketing = () => {
         if (!cancelled) {
           setMenuItems(items);
           if (items.length > 0) {
-            setSelectedItemId(items[0].id);
+            const example = isDemo ? items.find((i) => i.name === DEMO_ITEM) : undefined;
+            setSelectedItemId((example ?? items[0]).id);
           }
         }
       } catch (err: unknown) {
@@ -183,7 +201,7 @@ const Marketing = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [restaurant]);
+  }, [restaurant, isDemo]);
 
   const handleGenerate = async () => {
     if (!selectedItemId || generating) return;

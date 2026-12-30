@@ -4,9 +4,10 @@ import Icon from '../Icons';
 interface Props {
   onSend: (content: string) => void;
   disabled: boolean;
+  placeholder?: string;
 }
 
-export default function Composer({ onSend, disabled }: Props) {
+export default function Composer({ onSend, disabled, placeholder = 'Ask anything about your restaurant…' }: Props) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,7 +52,7 @@ export default function Composer({ onSend, disabled }: Props) {
           onInput={handleInput}
           onKeyDown={handleKeyDown}
           disabled={disabled}
-          placeholder="Ask anything about your restaurant…"
+          placeholder={placeholder}
           maxLength={2000}
           className="flex-1 resize-none rounded-md border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-transparent disabled:opacity-50 disabled:bg-canvas"
           style={{ minHeight: '40px', maxHeight: '120px' }}

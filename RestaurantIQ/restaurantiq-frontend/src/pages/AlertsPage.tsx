@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiJson } from '../lib/api';
 import { useAuth } from '../components/auth/AuthContext';
+import { DEMO_READ_ONLY } from '../lib/demo';
 import { useRestaurant } from '../components/restaurant/RestaurantContext';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ const AlertCard = ({ alert, onMarkRead }: AlertCardProps) => {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 const AlertsPage = () => {
-  const { session } = useAuth();
+  const { session, isDemo } = useAuth();
   const { restaurant } = useRestaurant();
   const [pageState, setPageState] = useState<PageState>({ status: 'loading' });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -180,7 +181,7 @@ const AlertsPage = () => {
       await apiJson(`/api/alerts/${id}/read`, { method: 'POST' });
     } catch {
       setPageState(priorState);
-      setErrorMsg('Failed to mark alert as read. Please try again.');
+      setErrorMsg(isDemo ? DEMO_READ_ONLY : 'Failed to mark alert as read. Please try again.');
     }
   };
 
@@ -205,7 +206,7 @@ const AlertsPage = () => {
       await apiJson('/api/alerts/read-all', { method: 'POST' });
     } catch {
       setPageState(priorState);
-      setErrorMsg('Failed to mark all alerts as read. Please try again.');
+      setErrorMsg(isDemo ? DEMO_READ_ONLY : 'Failed to mark all alerts as read. Please try again.');
     } finally {
       setIsMarkingAll(false);
     }

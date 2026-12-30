@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { supabase } from '../../db';
 import { authMiddleware } from '../../middleware/auth';
 import { requireRestaurant } from '../../middleware/requireRestaurant';
+import { isDemoRequest } from '../../middleware/demo';
 import { ApiError } from '../../middleware/errorHandler';
 import { Provider, SyncStatus } from '../../services/syncScheduler';
 import { isLeader } from '../../services/scheduler/leaderElection';
@@ -145,7 +146,8 @@ router.get('/sync-metrics', async (req: Request, res: Response) => {
     ((statusRowsResult.data ?? []) as any[]).map((r: any) => [r.provider, r]),
   );
 
-  const schedulerRow: any = schedulerStateResult.data ?? null;
+  // Server names and scheduler timing are not for anonymous visitors.
+  const schedulerRow: any = isDemoRequest(req) ? null : schedulerStateResult.data ?? null;
 
   const buildProvider = (
     provider: Provider,
