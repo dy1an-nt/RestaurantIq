@@ -281,3 +281,4 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 030 | `sync_lock_owner` | Add `integration_sync_status.locked_by` |
 | 031 | `orders_unique_external_id` | `UNIQUE (restaurant_id, source, external_id)` on `orders`, replacing the index from 015 |
 | 032 | `ingest_orders_function` | `ingest_orders` SQL function; quantities become `NUMERIC` |
+| 033 | `rebuild_daily_summaries` | Data repair, no schema change: recalculates `daily_summaries` from stored orders |
