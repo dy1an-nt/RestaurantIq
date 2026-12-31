@@ -12,8 +12,9 @@
  *   - no stable order between rows that tie on the ORDER BY columns. Postgres
  *     promises none, so tied rows come back reversed on every other request.
  *
- * Supports GET with eq, gte, lte, in, order, limit and offset, and POST to the
- * analytics SQL functions. Anything else throws, so a test cannot pass on a filter that was ignored.
+ * Supports GET with eq, gte, lte, in, not.is.null, order, limit and offset, POST
+ * to the analytics SQL functions, and POST to a table, which appends the rows.
+ * Anything else throws, so a test cannot pass on a filter that was ignored.
  */
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { fakeAnalyticsRpc } from './rawAggregation';
@@ -27,6 +28,7 @@ const MODIFIERS = new Set(['select', 'order', 'limit', 'offset']);
 
 function matchesFilter(row: Row, column: string, filter: string): boolean {
   const [, op, value] = /^(\w+)\.(.*)$/s.exec(filter) ?? [];
+  if (filter === 'not.is.null') return row[column] != null;
   if (op === 'eq') return String(row[column]) === value;
   if (op === 'gte') return row[column] >= value;
   if (op === 'lte') return row[column] <= value;
@@ -37,6 +39,7 @@ function matchesFilter(row: Row, column: string, filter: string): boolean {
 export interface FakePostgrest {
   client: SupabaseClient;
   seed(table: string, rows: Row[]): void;
+  rows(table: string): Row[];
   reset(): void;
 }
 
@@ -50,6 +53,11 @@ export function createFakePostgrest(): FakePostgrest {
     if (rpcName && init?.method === 'POST') {
       const result = fakeAnalyticsRpc(tables, rpcName, JSON.parse(String(init.body)));
       return new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json' } });
+    }
+    if (init?.method === 'POST') {
+      const table = new URL(href).pathname.split('/').pop() as string;
+      (tables[table] ??= []).push(...[JSON.parse(String(init.body))].flat());
+      return new Response(null, { status: 201 });
     }
     if (init?.method && init.method !== 'GET') throw new Error(`fakePostgrest: ${init.method} is not supported`);
     if (href.length > MAX_URL_LENGTH) return new Response('URI too long\n', { status: 414 });
@@ -88,6 +96,7 @@ export function createFakePostgrest(): FakePostgrest {
     seed: (table, rows) => {
       (tables[table] ??= []).push(...rows);
     },
+    rows: (table) => tables[table] ?? [],
     reset: () => {
       tables = {};
       requests = 0;

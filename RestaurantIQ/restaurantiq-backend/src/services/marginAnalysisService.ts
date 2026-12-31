@@ -2,6 +2,7 @@ import { supabase } from '../db';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDateDaysAgo } from '../lib/dates';
 import { lineCents } from '../lib/lineCents';
+import { selectAllPaged } from '../lib/selectAllPaged';
 
 // ---------------------------------------------------------------------------
 // Margin Analysis Service
@@ -83,24 +84,40 @@ interface VelocityRow {
  * @throws {ApiError} (500) when an upstream Supabase query fails.
  */
 export async function analyzeMargins(restaurantId: string): Promise<MarginAnalysisResult> {
-  const { data: menuItems, error: mErr } = await supabase
-    .from('menu_items')
-    .select('id, name, category, price_cents, cost_cents')
-    .eq('restaurant_id', restaurantId);
-
-  if (mErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: mErr });
+  let menuItems: MenuItemRow[];
+  try {
+    menuItems = await selectAllPaged<MenuItemRow>((from, to) =>
+      supabase
+        .from('menu_items')
+        .select('id, name, category, price_cents, cost_cents')
+        .eq('restaurant_id', restaurantId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (cause) {
+    throw new ApiError(500, 'Failed to fetch menu items', { cause });
+  }
 
   const sinceStr = utcDateDaysAgo(30);
 
-  const { data: summaries, error: sErr } = await supabase
-    .from('daily_summaries')
-    .select('menu_item_id, total_quantity, total_revenue_cents, total_orders')
-    .eq('restaurant_id', restaurantId)
-    .gte('date', sinceStr);
+  let summaries: VelocityRow[];
+  try {
+    summaries = await selectAllPaged<VelocityRow>((from, to) =>
+      supabase
+        .from('daily_summaries')
+        .select('menu_item_id, total_quantity, total_revenue_cents, total_orders')
+        .eq('restaurant_id', restaurantId)
+        .gte('date', sinceStr)
+        .order('date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (cause) {
+    throw new ApiError(500, 'Failed to fetch daily summaries', { cause });
+  }
 
-  if (sErr) throw new ApiError(500, 'Failed to fetch daily summaries', { cause: sErr });
-
-  return buildMarginAnalysis((menuItems ?? []) as MenuItemRow[], (summaries ?? []) as VelocityRow[]);
+  return buildMarginAnalysis(menuItems, summaries);
 }
 
 /**

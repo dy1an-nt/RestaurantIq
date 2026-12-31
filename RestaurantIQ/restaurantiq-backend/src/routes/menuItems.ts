@@ -6,6 +6,7 @@ import { validateBody } from '../middleware/validate';
 import { requireRestaurant } from '../middleware/requireRestaurant';
 import { ApiError } from '../middleware/errorHandler';
 import { utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
+import { selectAllPaged } from '../lib/selectAllPaged';
 
 
 // Editable fields on a menu item. Every field is optional, but at least one
@@ -45,31 +46,63 @@ const updateMenuItemSchema = z
     { message: 'No fields to update' },
   );
 
+interface MenuItemRow {
+  id: string;
+  name: string;
+  category: string | null;
+  price_cents: number;
+  cost_cents: number | null;
+  source: string | null;
+}
+
+interface SummaryRow {
+  menu_item_id: string | null;
+  date: string;
+  total_revenue_cents: number | null;
+  total_orders: number | null;
+}
+
 const listMenuItems = async (req: Request, res: Response) => {
   const restaurantId = req.restaurantId!;
 
-  const { data: items, error: itemsErr } = await supabase
-    .from('menu_items')
-    .select('id, name, category, price_cents, cost_cents, source')
-    .eq('restaurant_id', restaurantId);
-
-  if (itemsErr) throw new ApiError(500, 'Failed to fetch menu items', { cause: itemsErr });
+  let items: MenuItemRow[];
+  try {
+    items = await selectAllPaged<MenuItemRow>((from, to) =>
+      supabase
+        .from('menu_items')
+        .select('id, name, category, price_cents, cost_cents, source')
+        .eq('restaurant_id', restaurantId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (cause) {
+    throw new ApiError(500, 'Failed to fetch menu items', { cause });
+  }
 
   const today = new Date();
   const start14 = utcDaysAgo(14, today);
 
-  const { data: summaries, error: sumErr } = await supabase
-    .from('daily_summaries')
-    .select('menu_item_id, date, total_quantity, total_revenue_cents, total_orders')
-    .eq('restaurant_id', restaurantId)
-    .gte('date', utcDateDaysAgo(30, today));
-
-  if (sumErr) throw new ApiError(500, 'Failed to fetch summaries', { cause: sumErr });
+  let summaries: SummaryRow[];
+  try {
+    summaries = await selectAllPaged<SummaryRow>((from, to) =>
+      supabase
+        .from('daily_summaries')
+        .select('menu_item_id, date, total_revenue_cents, total_orders')
+        .eq('restaurant_id', restaurantId)
+        .gte('date', utcDateDaysAgo(30, today))
+        .order('date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (cause) {
+    throw new ApiError(500, 'Failed to fetch summaries', { cause });
+  }
 
   const byItem = new Map<string, { rev: number; ord: number; recentRev: number; priorRev: number }>();
-  for (const s of summaries ?? []) {
+  for (const s of summaries) {
     if (!s.menu_item_id) continue;
-    const key = s.menu_item_id as string;
+    const key = s.menu_item_id;
     const bucket = byItem.get(key) ?? { rev: 0, ord: 0, recentRev: 0, priorRev: 0 };
     bucket.rev += s.total_revenue_cents ?? 0;
     bucket.ord += s.total_orders ?? 0;
@@ -86,7 +119,7 @@ const listMenuItems = async (req: Request, res: Response) => {
     return 'flat';
   };
 
-  const data = (items ?? []).map((item) => {
+  const data = items.map((item) => {
     const stats = byItem.get(item.id) ?? { rev: 0, ord: 0, recentRev: 0, priorRev: 0 };
     return {
       ...item,

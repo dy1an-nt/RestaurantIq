@@ -1,5 +1,6 @@
 import { supabase } from '../db';
 import { utcDateDaysAgo } from '../lib/dates';
+import { selectAllPaged } from '../lib/selectAllPaged';
 
 export interface ForecastItem {
   menu_item_id: string;
@@ -49,27 +50,29 @@ export async function fetchForecastInputs(restaurantId: string): Promise<Forecas
   // Up to 56 days, enough for any supported trailingDays.
   const sinceStr = utcDateDaysAgo(56);
 
-  const { data: menuItems, error: mErr } = await supabase
-    .from('menu_items')
-    .select('id, name, category')
-    .eq('restaurant_id', restaurantId);
+  const menuItems = await selectAllPaged<MenuItemRow>((from, to) =>
+    supabase
+      .from('menu_items')
+      .select('id, name, category')
+      .eq('restaurant_id', restaurantId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
-  if (mErr) throw new Error('Failed to fetch menu items');
+  const summaries = await selectAllPaged<SummaryRow>((from, to) =>
+    supabase
+      .from('daily_summaries')
+      .select('menu_item_id, date, total_quantity, total_revenue_cents')
+      .eq('restaurant_id', restaurantId)
+      .gte('date', sinceStr)
+      .not('menu_item_id', 'is', null)
+      .order('date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
-  const { data: summaries, error: sErr } = await supabase
-    .from('daily_summaries')
-    .select('menu_item_id, date, total_quantity, total_revenue_cents')
-    .eq('restaurant_id', restaurantId)
-    .gte('date', sinceStr)
-    .not('menu_item_id', 'is', null)
-    .order('date', { ascending: true });
-
-  if (sErr) throw new Error('Failed to fetch daily summaries');
-
-  return {
-    menuItems: (menuItems ?? []) as MenuItemRow[],
-    summaries: (summaries ?? []) as SummaryRow[],
-  };
+  return { menuItems, summaries };
 }
 
 // Simple linear regression: returns slope of y over x indices.

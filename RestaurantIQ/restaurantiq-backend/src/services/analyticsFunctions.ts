@@ -1,4 +1,4 @@
-/** Return shapes of the SQL functions in migration 028. */
+/** Return shapes of the SQL functions in migrations 028 and 037. */
 
 /** channel_sales(p_restaurant_id, p_since) */
 export interface ChannelSales {
@@ -13,4 +13,10 @@ export interface HourlySales {
   hour: number;
   revenue_cents: number;
   orders: number;
+}
+
+/** One row of daily_order_counts(p_restaurant_id, p_from). `day` is a UTC date. */
+export interface DailyOrderCount {
+  day: string;
+  order_count: number;
 }
