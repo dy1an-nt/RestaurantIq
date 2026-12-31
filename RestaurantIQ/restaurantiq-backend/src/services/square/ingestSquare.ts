@@ -1,5 +1,5 @@
 import { supabase } from '../../db';
-import { getSquareClient, isMockMode, refreshAccessToken } from './squareClient';
+import { getSquareClient, isMockMode, refreshAccessToken, revokeAccessToken } from './squareClient';
 import { ensureFreshToken, TokenProvider } from '../ingestion/ensureFreshToken';
 import {
   normalizeCatalogItem,
@@ -52,6 +52,7 @@ export const SQUARE_TOKENS: TokenProvider = {
     connected: 'pos_connected',
   },
   refresh: refreshAccessToken,
+  revoke: revokeAccessToken,
 };
 
 /**
