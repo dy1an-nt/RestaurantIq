@@ -190,13 +190,15 @@ erDiagram
 
 ### Multi-tenancy by column, not by schema
 
-Every table carries `restaurant_id`. Every backend route resolves it from `req.user.sub` (the JWT `sub` claim issued by Supabase Auth) and appends `WHERE restaurant_id = $1` to every query. There are no shared rows, and no path for one restaurant to read another's data — the primary guard lives in code that runs on every request.
+Every tenant table carries `restaurant_id`, except `order_items`, which belongs to a restaurant through its order. Every backend route resolves it from `req.user.sub` (the JWT `sub` claim issued by Supabase Auth) and appends `WHERE restaurant_id = $1` to every query. There are no shared rows, and no path for one restaurant to read another's data — the primary guard lives in code that runs on every request.
 
 ```
 JWT sub → restaurants.user_id → restaurants.id → WHERE restaurant_id = $1
 ```
 
-As a defense-in-depth backstop, migration `024_enable_rls_backstop.sql` enables Row-Level Security on every tenant table with **no** policies. The backend connects with the Supabase service-role key (which bypasses RLS), so this is purely additive — every query keeps working unchanged. Its purpose is to default-deny the `anon`/`authenticated` roles: if the public anon key the frontend ships ever reaches these tables via PostgREST directly, RLS returns zero rows instead of leaking data. Code-level scoping is still the primary enforcement; RLS is the safety net so a single missed `WHERE restaurant_id = $1` is no longer a cross-tenant leak at the database layer.
+As a defense-in-depth backstop, migration `024_enable_rls_backstop.sql` enables Row-Level Security on every tenant table with **no** policies. The backend connects with the Supabase service-role key (which bypasses RLS), so this is purely additive — every query keeps working unchanged. Its purpose is to default-deny the `anon`/`authenticated` roles: if the public anon key the frontend ships ever reaches these tables via PostgREST directly, RLS returns zero rows instead of leaking data. It does not catch a missed `WHERE restaurant_id = $1` in the backend, because the service role bypasses it. Code-level scoping is what enforces that.
+
+The database also checks links between rows (migration 038). In tables that store `restaurant_id`, a foreign key to a menu item, insight or conversation includes it, so a row cannot point at another restaurant's data. `order_items` has no `restaurant_id`, so a trigger compares the restaurant of the order with that of the menu item. This stops a wrong write. It does not filter reads, so every query still needs its own `restaurant_id` filter.
 
 ### All money as integer cents
 
@@ -209,7 +211,7 @@ As a defense-in-depth backstop, migration `024_enable_rls_backstop.sql` enables 
 This means:
 - New analytics queries start from a small, indexed summary table rather than a potentially large orders table.
 - The write path (ingestion) and the read path (analytics) never compete for the same rows.
-- Revenue history is preserved even when a menu item is deleted. `daily_summaries.menu_item_id` is `ON DELETE SET NULL`, not `ON DELETE CASCADE` — historical totals survive.
+- Revenue history is preserved even when a menu item is deleted. `daily_summaries.menu_item_id` is `ON DELETE SET NULL`, not `ON DELETE CASCADE` — historical totals survive. Production had `CASCADE` until migration 038.
 
 ### Denormalization for hot-path queries
 
@@ -252,7 +254,7 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 
 | # | Migration | What changed |
 |---|---|---|
-| 001 | *(initial schema)* | `restaurants`, `menu_items`, `orders`, `order_items`, `daily_summaries`, `alerts` |
+| 001 | `base_schema` | `restaurants`, `menu_items`, `orders`, `order_items`, `daily_summaries`, `alerts`. These were created by hand in Supabase, so this file was written later from production's structure. It does nothing where they exist |
 | 002 | `square_integration` | Rename `toast_guid` → `square_location_id`; add `square_access_token`; extend `source` CHECK |
 | 003a | `restaurants_user_id` | Add `restaurants.user_id` (FK to auth.users) |
 | 003b | `daily_summaries_menu_item_fk` | Formalize the `daily_summaries → menu_items` FK required for Supabase embed joins |
@@ -286,3 +288,5 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 035 | `chat_and_insight_functions` | `list_chat_conversations` counts messages in SQL; `save_chat_exchange` and `set_insight_status` write related rows in one transaction |
 | 036 | `order_item_checks_and_forecast_cache` | `CHECK`s (`NOT VALID`) that `order_items.quantity` and `unit_price_cents` are not negative; one `forecast_cache` row per restaurant (deletes older rows, adds `UNIQUE (restaurant_id)` and a replace-on-insert trigger); drops the duplicate index `restaurants_user_id_idx` |
 | 037 | `daily_order_counts` | `daily_order_counts` SQL function: orders per UTC day, for insights and advisor chat |
+| 038 | `same_restaurant_links` | Foreign keys to `menu_items`, `insights` and `chat_conversations` now include `restaurant_id`; triggers stop an order line from using another restaurant's menu item and stop `orders` and `menu_items` from changing restaurant; deleting a menu item now keeps its `daily_summaries` rows and deletes its alerts |
+| 039 | `base_table_cleanup` | Drops a duplicate unique constraint on `daily_summaries`; `order_items.order_id` is `NOT NULL` |

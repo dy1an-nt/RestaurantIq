@@ -138,6 +138,23 @@ block, add it to this list in the same PR. Paths are under
   to 1,000 orders in one transaction, so one line that breaks a constraint fails
   the batch and every retry. When you add a check, filter the line in
   `upsertOrders` first. (Migration 036.)
+- **`IF NOT EXISTS` checks the name, not the definition.** Migration 003 meant to
+  add `ON DELETE SET NULL`, found a hand-made key with the same name, and did
+  nothing. Production deleted sales history with the menu item until migration
+  038. To change a constraint that may exist, drop it and add it again.
+- **A foreign key between two tenant tables includes `restaurant_id`.** A key on the
+  `id` alone accepts another restaurant's row. Reference the parent's
+  `(restaurant_id, id)`, and keep only one key between the two tables, or a
+  PostgREST embed such as `menu_items(name)` becomes ambiguous and fails. With
+  `ON DELETE SET NULL`, name the column to clear, or `restaurant_id` is cleared
+  too. (Migration 038.)
+- **A statement trigger set off by a cascade runs as whoever started the delete.**
+  Deleting an account in Supabase runs as `supabase_auth_admin`, which cannot read
+  the app's tables, so a `SECURITY INVOKER` trigger that reads one makes the
+  delete fail. This applies to `AFTER ... FOR EACH STATEMENT` on any table the
+  cascade updates or deletes from, even when no row matches. Make the function
+  `SECURITY DEFINER` with `search_path = ''`. (`order_items_check_restaurant`,
+  migration 038.)
 - **Quantities can be fractional, money cannot.** Square sells by weight, so
   `order_items.quantity` and `daily_summaries.total_quantity` are `NUMERIC`. Round
   each line to a whole cent before summing: `lineCents` in TypeScript,
