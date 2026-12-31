@@ -115,31 +115,24 @@ router.post('/refresh', aiLimiter, async (req: Request, res: Response) => {
  * PATCH /api/insights/:id
  * Body: { status: "completed" | "dismissed" | "active" }
  *
- * The owner's workflow action — and the product-analytics signal. Tenant
- * scoping lives in the UPDATE itself (single statement, 404 when the row isn't
- * theirs — no cross-tenant existence oracle). Every transition is appended to
- * insight_events.
+ * The owner's workflow action, and the product-analytics signal. The update and
+ * its insight_events row are saved by one SQL function, which also scopes to the
+ * caller's restaurant. An id that isn't theirs is the same 404 as a missing one.
  */
 router.patch(
   '/:id',
   validateBody(patchInsightSchema),
   async (req: Request, res: Response) => {
     const { status } = req.body as z.infer<typeof patchInsightSchema>;
-    const now = new Date().toISOString();
 
-    const { data: updated, error } = await supabase
-      .from('insights')
-      .update({
-        status,
-        resolved_at: status === 'active' ? null : now,
-      })
-      .eq('id', req.params.id)
-      .eq('restaurant_id', req.restaurantId!)
-      .select('id, status, priority, title, resolved_at')
-      .maybeSingle();
+    const { data: updated, error } = await supabase.rpc('set_insight_status', {
+      p_restaurant_id: req.restaurantId!,
+      p_insight_id: req.params.id,
+      p_status: status,
+    });
 
     if (error) {
-      // 22P02 = invalid uuid syntax — a malformed :id is a 404, not a 500.
+      // 22P02 = invalid uuid syntax. A malformed :id is a 404, not a 500.
       if ((error as { code?: string }).code === '22P02') {
         return res.status(404).json({ data: null, error: 'Insight not found' });
       }
@@ -148,15 +141,6 @@ router.patch(
     if (!updated) {
       return res.status(404).json({ data: null, error: 'Insight not found' });
     }
-
-    const event =
-      status === 'active' ? 'reactivated' : (status as 'completed' | 'dismissed');
-    const { error: evErr } = await supabase.from('insight_events').insert({
-      restaurant_id: req.restaurantId!,
-      insight_id: updated.id,
-      event,
-    });
-    if (evErr) console.error('[insights] event insert failed:', evErr.message);
 
     return res.json({ data: updated, error: null });
   },

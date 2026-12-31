@@ -54,36 +54,14 @@ router.get('/usage', async (req: Request, res: Response) => {
 
 // GET /api/chat/conversations
 router.get('/conversations', async (req: Request, res: Response) => {
-  const { data: conversations, error } = await supabase
-    .from('chat_conversations')
-    .select('id, title, created_at, updated_at')
-    .eq('restaurant_id', req.restaurantId!)
-    .order('updated_at', { ascending: false });
+  // Counted in SQL, because a read of the message rows stops at 1,000.
+  const { data: conversations, error } = await supabase.rpc('list_chat_conversations', {
+    p_restaurant_id: req.restaurantId!,
+  });
 
   if (error) throw new ApiError(500, 'Failed to fetch conversations', { cause: error });
 
-  // Get message counts
-  const ids = (conversations ?? []).map((c) => c.id);
-  const countMap = new Map<string, number>();
-  if (ids.length > 0) {
-    const { data: counts } = await supabase
-      .from('chat_messages')
-      .select('conversation_id')
-      .in('conversation_id', ids);
-    for (const row of counts ?? []) {
-      countMap.set(row.conversation_id, (countMap.get(row.conversation_id) ?? 0) + 1);
-    }
-  }
-
-  return res.json({
-    data: {
-      conversations: (conversations ?? []).map((c) => ({
-        ...c,
-        message_count: countMap.get(c.id) ?? 0,
-      })),
-    },
-    error: null,
-  });
+  return res.json({ data: { conversations: conversations ?? [] }, error: null });
 });
 
 // POST /api/chat/conversations

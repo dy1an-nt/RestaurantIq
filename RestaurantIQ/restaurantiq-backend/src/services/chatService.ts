@@ -96,37 +96,20 @@ export async function sendMessage(
     clearTimeout(timer);
   }
 
-  // Persist user message
-  await supabase.from('chat_messages').insert({
-    conversation_id: conversationId,
-    restaurant_id: restaurantId,
-    role: 'user',
-    content: userContent,
-    context_meta: {},
+  // Both messages are saved together or not at all.
+  const { data: reply, error: saveErr } = await supabase.rpc('save_chat_exchange', {
+    p_restaurant_id: restaurantId,
+    p_conversation_id: conversationId,
+    p_user_content: userContent,
+    p_assistant_content: answerText,
+    p_context_meta: meta,
+    p_input_tokens: inputTokens,
+    p_output_tokens: outputTokens,
   });
 
-  // Persist assistant message
-  const { data: assistantRow, error: insertErr } = await supabase
-    .from('chat_messages')
-    .insert({
-      conversation_id: conversationId,
-      restaurant_id: restaurantId,
-      role: 'assistant',
-      content: answerText,
-      context_meta: meta,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-    })
-    .select('id, role, content, context_meta, created_at')
-    .single();
-
-  if (insertErr || !assistantRow) throw new Error('Failed to save assistant message');
-
-  // Update conversation updated_at
-  await supabase
-    .from('chat_conversations')
-    .update({ updated_at: new Date().toISOString() })
-    .eq('id', conversationId);
+  if (saveErr) throw new Error(`Failed to save chat exchange: ${saveErr.message}`);
+  // The conversation was deleted while Claude was answering.
+  if (!reply) throw Object.assign(new Error('Conversation not found'), { status: 404 });
 
   // Count today's user messages for usage
   const midnight = new Date();
@@ -142,7 +125,7 @@ export async function sendMessage(
   const daily_cap = parseInt(process.env.CHAT_DAILY_MESSAGE_CAP ?? '50', 10);
 
   return {
-    assistantMessage: assistantRow as AssistantMessage,
+    assistantMessage: reply as AssistantMessage,
     usage: { messages_today: count ?? 0, daily_cap },
   };
 }
