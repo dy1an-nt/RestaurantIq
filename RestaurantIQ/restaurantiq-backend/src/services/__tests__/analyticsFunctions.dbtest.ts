@@ -234,6 +234,8 @@ describe('tenant isolation', () => {
       { order_id: orderA.id, menu_item_id: a.itemId, quantity: 1, unit_price_cents: 1000 },
     ]);
     // B's order points at A's menu item, so filtering on the item alone would leak it.
+    // Migration 038 refuses that line, so its trigger is off for this transaction.
+    await db.query('ALTER TABLE order_items DISABLE TRIGGER order_items_check_restaurant_insert');
     await insertSales(b.restaurantId, [orderB], [
       { order_id: orderB.id, menu_item_id: a.itemId, quantity: 7, unit_price_cents: 1000 },
     ]);
