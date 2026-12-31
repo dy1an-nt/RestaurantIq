@@ -125,6 +125,17 @@ export const upsertCatalog = async (
   return map;
 };
 
+/**
+ * Whether the database will accept a line: whole cents, and nothing negative
+ * (the order_items checks, migration 036). One line it rejects would fail the
+ * whole batch, and every retry of it.
+ */
+const isValidLine = (line: { quantity: number; unit_price_cents: number }): boolean =>
+  Number.isFinite(line.quantity) &&
+  line.quantity >= 0 &&
+  Number.isInteger(line.unit_price_cents) &&
+  line.unit_price_cents >= 0;
+
 export interface UpsertOrdersResult {
   count: number;
   /** Distinct (UTC) dates of orders this call inserted or added lines to. */
@@ -160,6 +171,7 @@ export const upsertOrders = async (
   // ── Batch path (Orders API) ──────────────────────────────────────────────
   let lineCount = 0;
   let dropped = 0;
+  let invalid = 0;
   const payload = withId.map(({ order, items }) => ({
     external_id: order.external_id,
     total_cents: order.total_cents,
@@ -171,6 +183,10 @@ export const upsertOrders = async (
         : undefined;
       if (!menuItemId) {
         dropped++;
+        return [];
+      }
+      if (!isValidLine(it)) {
+        invalid++;
         return [];
       }
       return [{ menu_item_id: menuItemId, quantity: it.quantity, unit_price_cents: it.unit_price_cents }];
@@ -230,6 +246,10 @@ export const upsertOrders = async (
         const menuItemId = it.menu_item_external_id
           ? externalToInternalMenuItem.get(it.menu_item_external_id)
           : undefined;
+        if (menuItemId && !isValidLine(it)) {
+          invalid++;
+          return [];
+        }
         return menuItemId
           ? [{ order_id: inserted!.id, menu_item_id: menuItemId, quantity: it.quantity, unit_price_cents: it.unit_price_cents }]
           : [];
@@ -239,6 +259,12 @@ export const upsertOrders = async (
         if (oiErr) throw new Error(`order_items insert failed: ${oiErr.message}`);
       }
     }
+  }
+
+  if (invalid > 0) {
+    console.error(
+      `[${source}] upsertOrders: dropped ${invalid} line items with an invalid quantity or price`,
+    );
   }
 
   return { count, insertedDates: Array.from(insertedDates) };

@@ -28,7 +28,9 @@ import {
   PRIORITY_RANK,
   SummaryRow,
 } from './anthropicService';
+import { fetchDailyOrderCounts } from './dailyOrderCounts';
 import { utcDateDaysAgo } from '../lib/dates';
+import { selectAllPaged } from '../lib/selectAllPaged';
 
 export type InsightStatus = 'active' | 'completed' | 'dismissed' | 'expired';
 
@@ -102,22 +104,23 @@ export const fetchInsightInputs = async (
 ): Promise<{ rows: SummaryRow[]; meta: InsightsMeta }> => {
   const sinceStr = utcDateDaysAgo(30);
 
-  const { data: summaries, error } = await supabase
-    .from('daily_summaries')
-    .select(
-      'menu_item_id, date, total_quantity, total_revenue_cents, total_orders, menu_items(name, category)',
-    )
-    .eq('restaurant_id', restaurantId)
-    .gte('date', sinceStr)
-    .order('date', { ascending: true });
-
-  if (error) throw new Error(`Failed to fetch summaries: ${error.message}`);
-
-  const rows = (summaries ?? []) as unknown as SummaryRow[];
+  const rows = await selectAllPaged<SummaryRow>((from, to) =>
+    supabase
+      .from('daily_summaries')
+      .select(
+        'menu_item_id, date, total_quantity, total_revenue_cents, total_orders, menu_items(name, category)',
+      )
+      .eq('restaurant_id', restaurantId)
+      .gte('date', sinceStr)
+      .order('date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  const orderCounts = await fetchDailyOrderCounts(restaurantId, sinceStr);
 
   const distinctDays = new Set(rows.map((r) => r.date)).size;
   const distinctItems = new Set(rows.map((r) => r.menu_item_id).filter(Boolean)).size;
-  const ordersAnalyzed = rows.reduce((sum, r) => sum + (r.total_orders ?? 0), 0);
+  const ordersAnalyzed = Array.from(orderCounts.values()).reduce((sum, n) => sum + n, 0);
   const confidence: InsightsMeta['confidence'] =
     distinctDays >= 21 ? 'high' : distinctDays >= 10 ? 'medium' : 'low';
 

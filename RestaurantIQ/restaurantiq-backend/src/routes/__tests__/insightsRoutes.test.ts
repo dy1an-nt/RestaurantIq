@@ -33,10 +33,12 @@ jest.mock('../../services/anthropicService', () => ({
 delete process.env.SUPABASE_URL;
 process.env.SUPABASE_JWT_SECRET = 'test-secret';
 
+import 'express-async-errors';
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../../db';
+import { errorHandler } from '../../middleware/errorHandler';
 import insightsRouter from '../insights';
 
 const fake = supabase as any;
@@ -44,6 +46,7 @@ const fake = supabase as any;
 const app = express();
 app.use(express.json());
 app.use('/api/insights', insightsRouter);
+app.use(errorHandler);
 
 const tokenFor = (userId: string): string =>
   jwt.sign({ sub: userId }, 'test-secret', { audience: 'authenticated', expiresIn: '1h' });
@@ -257,6 +260,48 @@ describe('PATCH /api/insights/:id — tenant isolation', () => {
     expect(res.status).toBe(400);
     const after = fake.__rows('insights').find((r: any) => r.id === row.id);
     expect(after.status).toBe('active');
+  });
+
+  it('leaves the insight unchanged when its event cannot be saved', async () => {
+    seedTenants();
+    const row = seedInsight(REST_A);
+    const failure = { data: null, error: { message: 'insight_events is unavailable' } };
+    const realFrom = fake.from;
+    const fromSpy = jest.spyOn(fake, 'from').mockImplementation((...args: any[]) => {
+      if (args[0] === 'insight_events') return { insert: async () => failure };
+      return realFrom(...args);
+    });
+    const rpcSpy = jest.spyOn(fake, 'rpc').mockResolvedValue(failure);
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const res = await request(app)
+      .patch(`/api/insights/${row.id}`)
+      .set('Authorization', `Bearer ${tokenFor(USER_A)}`)
+      .send({ status: 'dismissed' });
+    fromSpy.mockRestore();
+    rpcSpy.mockRestore();
+    errorSpy.mockRestore();
+
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(res.body.data).toBeNull();
+    expect(fake.__rows('insights')[0].status).toBe('active');
+  });
+
+  it('404s for a malformed id', async () => {
+    seedTenants();
+    const rpcSpy = jest.spyOn(fake, 'rpc').mockResolvedValue({
+      data: null,
+      error: { code: '22P02', message: 'invalid input syntax for type uuid' },
+    });
+
+    const res = await request(app)
+      .patch('/api/insights/not-a-uuid')
+      .set('Authorization', `Bearer ${tokenFor(USER_A)}`)
+      .send({ status: 'dismissed' });
+    rpcSpy.mockRestore();
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ data: null, error: 'Insight not found' });
   });
 
   it('reactivation records a reactivated event and clears resolved_at', async () => {

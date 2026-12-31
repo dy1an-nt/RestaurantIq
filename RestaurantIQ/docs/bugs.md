@@ -255,3 +255,27 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** `recomputeRange` takes dates instead of instants and reads from midnight to the next midnight, so it cannot be given part of a day. The new tests set the clock to 15:30. The orders were never touched, so migration 033 recalculates the damaged totals from them.
 
 **Lesson.** When a write replaces a whole bucket, the read that feeds it has to cover the whole bucket. A test clock set to a round value can hide the boundary it is meant to check.
+
+---
+
+### 22. A token refresh could undo a disconnect
+
+**Symptom.** Found in a database audit. Disconnecting Square while a sync was refreshing its token left the account connected, with a new token stored. The new token also stayed valid at Square, because the disconnect had only revoked the old one.
+
+**Diagnosis.** `ensureFreshToken` read the row, waited on the provider, then updated the row by `id` alone and set the connected flag to true. Whatever the owner did during the wait was overwritten. A refused refresh had the same fault in reverse and could disconnect an account that had just been reconnected. Tracing it exposed a second bug: `/connect` kept the previous expiry and refresh token when the form sent none, so a token pasted in after an expiry was treated as expired on the next sync, and the account was disconnected again.
+
+**Fix.** The update now applies only if the row is still connected and holds the token that was read. It compares the random IV at the start of the encrypted value, because a filter ends up in the request URL and must not contain the token. If the row has changed, the owner's choice stands, the unused token is revoked, and the sync is retried. `/connect` now replaces the expiry and refresh token every time.
+
+**Lesson.** A row read before a network call is out of date by the time the call returns. The write has to say what it expects to find.
+
+---
+
+### 23. Larger menus got false alerts and low totals
+
+**Symptom.** Found in a database audit. A restaurant with about 34 items selling every day got analytics for only part of its sales. In a test with 1,200 items selling steadily, items were reported as having "zero sales this week". Insights and advisor chat had the opposite fault with orders: on one test restaurant they would have reported 42,114 orders when there were 17,400.
+
+**Diagnosis.** Two separate causes. The Supabase API returns at most 1,000 rows and reports no error, and margins, insights, forecasts, alerts, menu stats and chat each read `daily_summaries` in one request. Whatever was cut off looked like no sales. The scheduler, sync metrics and chat message counts read other tables the same way. The order totals came from adding up `total_orders`, which is counted per item, so an order with three items counted three times.
+
+**Fix.** Reads that need every row use `selectAllPaged`. Totals that Postgres can work out come from SQL functions (migrations 034, 035 and 037), including the real number of orders per day. With complete data the AI prompts could outgrow the model's limit, so a large menu is summarized before it is sent.
+
+**Lesson.** A total that is too low still looks like a total. Test any read of a growing table with more than 1,000 rows. Before adding up a stored count, check what one unit of it means.

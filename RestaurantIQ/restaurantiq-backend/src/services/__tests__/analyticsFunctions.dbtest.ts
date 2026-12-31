@@ -1,11 +1,11 @@
 /**
- * Tests for the SQL functions in migration 028, against a real local Postgres.
+ * Tests for the SQL functions in migrations 028 and 037, against a real local Postgres.
  *
  *   npm run test:db     (needs a local Supabase and .env.bench)
  *
  * Every test runs in a transaction that is rolled back, so nothing is left
  * behind and seeded data is not changed. Each one drops the functions and creates
- * them again from the migration file, so the file is what gets tested and not an
+ * them again from the migration files, so those files are what gets tested and not an
  * older copy that happens to be installed.
  */
 import { createClient } from '@supabase/supabase-js';
@@ -15,15 +15,17 @@ import path from 'path';
 import { Client } from 'pg';
 import { buildDataset } from '../../scripts/bench/dataset';
 import { resolveBenchTarget } from '../../scripts/bench/target';
-import { aggregateChannelSales, aggregateHourlySales } from './rawAggregation';
+import { aggregateChannelSales, aggregateDailyOrderCounts, aggregateHourlySales } from './rawAggregation';
 
 const FROM = '2026-03-01T00:00:00.000Z';
 const TO = '2026-03-30T18:00:00.000Z';
 
-const MIGRATION = readFileSync(
-  path.join(__dirname, '..', '..', '..', 'migrations', '028_analytics_functions.sql'),
-  'utf8',
-).replace(/^(BEGIN|COMMIT);$/gm, '');
+const MIGRATIONS = ['028_analytics_functions.sql', '037_daily_order_counts.sql'].map((file) =>
+  readFileSync(path.join(__dirname, '..', '..', '..', 'migrations', file), 'utf8').replace(
+    /^(BEGIN|COMMIT);$/gm,
+    '',
+  ),
+);
 
 let db: Client;
 
@@ -37,7 +39,8 @@ beforeEach(async () => {
   await db.query('BEGIN');
   await db.query('DROP FUNCTION IF EXISTS channel_sales(uuid, timestamptz)');
   await db.query('DROP FUNCTION IF EXISTS hourly_sales(uuid, timestamptz, timestamptz)');
-  await db.query(MIGRATION);
+  await db.query('DROP FUNCTION IF EXISTS daily_order_counts(uuid, timestamptz)');
+  for (const sql of MIGRATIONS) await db.query(sql);
 });
 afterEach(() => db.query('ROLLBACK'));
 
@@ -99,6 +102,14 @@ const hourlySales = async (restaurantId: string, from = FROM, to = TO) =>
     ])
   ).rows[0].result;
 
+const dailyOrderCounts = async (restaurantId: string, from = FROM) =>
+  (
+    await db.query("SELECT coalesce(json_agg(d), '[]') AS result FROM daily_order_counts($1, $2) d", [
+      restaurantId,
+      from,
+    ])
+  ).rows[0].result;
+
 /** Row order inside channel_sales carries no meaning, so compare it sorted. */
 const sorted = (sales: { orders: any[]; items: any[] }) => {
   const byKey = (a: object, b: object) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
@@ -108,7 +119,7 @@ const sorted = (sales: { orders: any[]; items: any[] }) => {
 };
 
 describe('matches the Node grouping it replaced', () => {
-  it('on 2,000 generated orders, for both functions', async () => {
+  it('on 2,000 generated orders, for every function', async () => {
     const { restaurantId } = await createTenant();
     const data = buildDataset(2000, new Date(TO));
     await db.query(
@@ -124,6 +135,9 @@ describe('matches the Node grouping it replaced', () => {
     );
     // Order matters here: the endpoint returns these rows as they come.
     expect(await hourlySales(restaurantId)).toEqual(aggregateHourlySales(data.orders));
+    expect(await dailyOrderCounts(restaurantId)).toEqual(
+      aggregateDailyOrderCounts(data.orders.filter((o) => new Date(o.ordered_at) >= new Date(FROM))),
+    );
   });
 
   it('counts orders that have no items or only deleted items', async () => {
@@ -141,6 +155,7 @@ describe('matches the Node grouping it replaced', () => {
     const { restaurantId } = await createTenant();
     expect(await channelSales(restaurantId)).toEqual({ orders: [], items: [] });
     expect(await hourlySales(restaurantId)).toEqual([]);
+    expect(await dailyOrderCounts(restaurantId)).toEqual([]);
   });
 });
 
@@ -159,8 +174,12 @@ describe('boundaries and types', () => {
     );
     const hours = await hourlySales(restaurantId);
     expect(hours.reduce((sum: number, h: any) => sum + h.revenue_cents, 0)).toBe(110);
-    // channel_sales has a lower bound only.
+    // The other two have a lower bound only.
     expect((await channelSales(restaurantId)).orders).toEqual([{ source: 'square', order_count: 3 }]);
+    expect(await dailyOrderCounts(restaurantId)).toEqual([
+      { day: '2026-03-01', order_count: 1 },
+      { day: '2026-03-30', order_count: 2 },
+    ]);
   });
 
   it('buckets by UTC day and hour whatever the session time zone is', async () => {
@@ -169,6 +188,7 @@ describe('boundaries and types', () => {
     await insertSales(restaurantId, [order('square', '2026-03-08T03:30:00.000Z')], []);
     await db.query("SET LOCAL TimeZone = 'America/Los_Angeles'");
     expect(await hourlySales(restaurantId)).toEqual([{ day: 0, hour: 3, revenue_cents: 1000, orders: 1 }]);
+    expect(await dailyOrderCounts(restaurantId)).toEqual([{ day: '2026-03-08', order_count: 1 }]);
   });
 
   it('rounds each line to a whole cent and keeps decimal units', async () => {
@@ -214,6 +234,8 @@ describe('tenant isolation', () => {
       { order_id: orderA.id, menu_item_id: a.itemId, quantity: 1, unit_price_cents: 1000 },
     ]);
     // B's order points at A's menu item, so filtering on the item alone would leak it.
+    // Migration 038 refuses that line, so its trigger is off for this transaction.
+    await db.query('ALTER TABLE order_items DISABLE TRIGGER order_items_check_restaurant_insert');
     await insertSales(b.restaurantId, [orderB], [
       { order_id: orderB.id, menu_item_id: a.itemId, quantity: 7, unit_price_cents: 1000 },
     ]);
@@ -223,6 +245,7 @@ describe('tenant isolation', () => {
       items: [{ menu_item_id: a.itemId, source: 'square', units: 1, gross_cents: 1000 }],
     });
     expect(await hourlySales(a.restaurantId)).toEqual([{ day: 0, hour: 0, revenue_cents: 1000, orders: 1 }]);
+    expect(await dailyOrderCounts(a.restaurantId)).toEqual([{ day: '2026-03-01', order_count: 1 }]);
     expect(await channelSales(randomUUID())).toEqual({ orders: [], items: [] });
   });
 });
@@ -231,9 +254,10 @@ describe('permissions', () => {
   const CALLS = {
     channel_sales: 'SELECT channel_sales(gen_random_uuid(), now())',
     hourly_sales: 'SELECT * FROM hourly_sales(gen_random_uuid(), now(), now())',
+    daily_order_counts: 'SELECT * FROM daily_order_counts(gen_random_uuid(), now())',
   };
 
-  it.each(['anon', 'authenticated'])('%s cannot execute either function', async (role) => {
+  it.each(['anon', 'authenticated'])('%s cannot execute any of them', async (role) => {
     for (const call of Object.values(CALLS)) {
       await db.query('SAVEPOINT before_call');
       await db.query(`SET LOCAL ROLE ${role}`);
@@ -242,7 +266,7 @@ describe('permissions', () => {
     }
   });
 
-  it('service_role can execute both functions', async () => {
+  it('service_role can execute all of them', async () => {
     await db.query('SET LOCAL ROLE service_role');
     for (const call of Object.values(CALLS)) await expect(db.query(call)).resolves.toBeDefined();
   });
@@ -254,7 +278,7 @@ describe('permissions', () => {
          CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
          LEFT JOIN pg_roles r ON r.oid = a.grantee
         WHERE p.pronamespace = 'public'::regnamespace
-          AND p.proname IN ('channel_sales', 'hourly_sales')
+          AND p.proname IN ('channel_sales', 'hourly_sales', 'daily_order_counts')
           AND a.grantee <> p.proowner`,
     );
     expect(rows).toEqual([{ grantee: 'service_role' }]);

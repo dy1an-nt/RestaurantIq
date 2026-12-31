@@ -337,6 +337,13 @@ describe('menu items: /api/menu-items', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.cost_cents).toBe(350);
   });
+
+  it("PATCH hides another tenant's item when the name is sent", async () => {
+    seedTenants();
+    seedMenuItems();
+    const res = await request(app).patch('/api/menu-items/item-b').set(asA).send({ name: 'Mine' });
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('alerts — /api/alerts', () => {
@@ -551,6 +558,26 @@ describe.each(PROVIDERS)('integrations: $name', (p) => {
     const stored = rowOf(REST_A)[p.tokenColumn];
     expect(stored).not.toContain('plaintext-token');
     expect(stored).toContain(':'); // iv:tag:cipher format
+  });
+
+  it('POST /connect drops the previous expiry and refresh token when none are sent', async () => {
+    seedTenants();
+    const stale = {
+      [`${p.name}_refresh_token`]: 'old-refresh',
+      [`${p.name}_token_expires_at`]: '2020-01-01T00:00:00+00:00',
+    };
+    const rows = fake
+      .__rows('restaurants')
+      .map((r: any) => (r.id === REST_A ? { ...r, ...stale } : r));
+    fake.__reset();
+    fake.__seed('restaurants', rows);
+    const res = await request(app)
+      .post(`${base}/connect`)
+      .set(asA)
+      .send({ [p.idField]: 'new-id', access_token: 'tok' });
+    expect(res.status).toBe(200);
+    expect(rowOf(REST_A)[`${p.name}_refresh_token`]).toBeNull();
+    expect(rowOf(REST_A)[`${p.name}_token_expires_at`]).toBeNull();
   });
 
   it('POST /connect 400s without the provider id', async () => {

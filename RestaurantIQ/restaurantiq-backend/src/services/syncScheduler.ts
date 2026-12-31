@@ -25,6 +25,7 @@
  */
 import { randomUUID } from 'crypto';
 import { supabase } from '../db';
+import { selectAllPaged } from '../lib/selectAllPaged';
 import { OrderSource } from './ingestion/types';
 import { ingestSquare } from './square/ingestSquare';
 import { ingestDoorDash } from './doordash/ingestDoorDash';
@@ -152,19 +153,26 @@ export const classifyIntegration = (
 export const discoverActiveIntegrations = async (): Promise<
   Array<{ row: RestaurantRow; provider: Provider }>
 > => {
-  const { data, error } = await supabase
-    .from('restaurants')
-    .select(
-      'id, pos_connected, square_location_id, square_access_token, square_refresh_token, square_token_expires_at, delivery_connected, doordash_store_id, doordash_access_token, doordash_refresh_token, doordash_token_expires_at',
+  // Paged because a single response is capped, and a restaurant left off it
+  // would never be synced. A failed page drops the whole read, not a part of it.
+  let rows: RestaurantRow[];
+  try {
+    rows = await selectAllPaged<RestaurantRow>((from, to) =>
+      supabase
+        .from('restaurants')
+        .select(
+          'id, pos_connected, square_location_id, square_access_token, square_refresh_token, square_token_expires_at, delivery_connected, doordash_store_id, doordash_access_token, doordash_refresh_token, doordash_token_expires_at',
+        )
+        .order('id', { ascending: true })
+        .range(from, to),
     );
-
-  if (error) {
-    console.error('[sync] failed to discover integrations:', error.message);
+  } catch (err) {
+    console.error('[sync] failed to discover integrations:', (err as Error).message);
     return [];
   }
 
   const out: Array<{ row: RestaurantRow; provider: Provider }> = [];
-  for (const row of (data ?? []) as RestaurantRow[]) {
+  for (const row of rows) {
     if (row.pos_connected || row.square_location_id) out.push({ row, provider: 'square' });
     if (row.delivery_connected || row.doordash_store_id) {
       out.push({ row, provider: 'doordash' });

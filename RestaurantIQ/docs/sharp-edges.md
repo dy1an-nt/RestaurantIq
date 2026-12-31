@@ -16,7 +16,7 @@ block, add it to this list in the same PR. Paths are under
 | --- | --- | --- |
 | Resolve the caller's restaurant (the tenant boundary) | `requireRestaurant(columns?)`, sets `req.restaurantId` and `req.restaurant` | backend `middleware/requireRestaurant.ts` |
 | Scope a request to the caller's restaurant | Use `req.restaurantId` from `requireRestaurant()`. Routes take no restaurant id from the client | backend `middleware/requireRestaurant.ts` |
-| Add a provider integration's routes | `makeIntegrationRouter(config)` with the provider's `TokenProvider`; `supportsDisconnect` mounts `/disconnect`, and `revoke` makes it also revoke the token at the provider | backend `routes/integrations/makeIntegrationRouter.ts` |
+| Add a provider integration's routes | `makeIntegrationRouter(config)` with the provider's `TokenProvider`; `supportsDisconnect` mounts `/disconnect`, and a `revoke` on the `TokenProvider` makes it also revoke the token at the provider | backend `routes/integrations/makeIntegrationRouter.ts` |
 | Return an error from a route | `throw new ApiError(status, message, { cause })`. The message is sent to the client; the Supabase error goes in `cause` and is only logged. `express-async-errors` forwards any throw to `errorHandler`, which writes the `{ data: null, error }` envelope | backend `middleware/errorHandler.ts` |
 | Validate a request body or query | `validateBody(schema)`, `validateQuery(schema)` | backend `middleware/validate.ts` |
 | Encrypt or decrypt a provider token | `encryptToken`, `decryptTokenSafe`, `decryptTokenWithMeta` | backend `lib/tokenCrypto.ts` |
@@ -25,6 +25,7 @@ block, add it to this list in the same PR. Paths are under
 | Query the database | the `supabase` client | backend `db.ts` |
 | Multiply a quantity by a price in cents | `lineCents(quantity, unitCents)`, which matches Postgres `round(quantity * cents)` | backend `lib/lineCents.ts` |
 | Read every row of a query that can pass 1,000 rows | `selectAllPaged(build)`, with an `.order()` that ends in a unique column | backend `lib/selectAllPaged.ts` |
+| Count orders per day | `fetchDailyOrderCounts(restaurantId, fromDate)`. Never add up `daily_summaries.total_orders` across items | backend `services/dailyOrderCounts.ts` |
 | Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
 | Show money | `formatCents` (exact), `formatDollars` (headline), `formatCompactDollars` (chart axes, "$1.2k"). Never divide cents by 100 in a component, except to fill an input box | frontend `lib/format.ts` |
 | Show money or a relative time | `formatCents`, `formatDollars`, `relativeTime` | frontend `lib/format.ts` |
@@ -103,6 +104,14 @@ block, add it to this list in the same PR. Paths are under
   in `services/ingestion/persistence.ts`, bug #21 in `bugs.md`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
+- **Check the row again when you write after a network call.** The owner can
+  disconnect or reconnect while a token refresh waits on the provider, and an
+  update filtered by `id` alone overwrites that choice. Filter on the state you
+  read, and treat zero updated rows as "it changed". Never put a token in the
+  filter, because PostgREST filters are part of the URL. The IV at the start of an
+  encrypted token is safe to send, and it changes on every write.
+  (`updateIfUnchanged` in `services/ingestion/ensureFreshToken.ts`, bug #22 in
+  `bugs.md`.)
 - **An upsert overwrites every column it is sent.** A sync that includes a
   placeholder for something the provider doesn't know (`cost_cents: 0`) erases
   what the owner entered on every run. Leave owner-entered columns out of the
@@ -122,6 +131,30 @@ block, add it to this list in the same PR. Paths are under
   and a retry that skips existing parents never adds the children. Write both in
   one SQL function and call it with `supabase.rpc()`. (`ingest_orders`, migration
   032, bug #20.)
+- **`now()` does not move inside a transaction.** Rows saved together get the same
+  `created_at`, so rows that are read back in that order need their times set
+  explicitly. (`save_chat_exchange`, migration 035.)
+- **A `CHECK` on `order_items` can block a whole sync.** `ingest_orders` saves up
+  to 1,000 orders in one transaction, so one line that breaks a constraint fails
+  the batch and every retry. When you add a check, filter the line in
+  `upsertOrders` first. (Migration 036.)
+- **`IF NOT EXISTS` checks the name, not the definition.** Migration 003 meant to
+  add `ON DELETE SET NULL`, found a hand-made key with the same name, and did
+  nothing. Production deleted sales history with the menu item until migration
+  038. To change a constraint that may exist, drop it and add it again.
+- **A foreign key between two tenant tables includes `restaurant_id`.** A key on the
+  `id` alone accepts another restaurant's row. Reference the parent's
+  `(restaurant_id, id)`, and keep only one key between the two tables, or a
+  PostgREST embed such as `menu_items(name)` becomes ambiguous and fails. With
+  `ON DELETE SET NULL`, name the column to clear, or `restaurant_id` is cleared
+  too. (Migration 038.)
+- **A statement trigger set off by a cascade runs as whoever started the delete.**
+  Deleting an account in Supabase runs as `supabase_auth_admin`, which cannot read
+  the app's tables, so a `SECURITY INVOKER` trigger that reads one makes the
+  delete fail. This applies to `AFTER ... FOR EACH STATEMENT` on any table the
+  cascade updates or deletes from, even when no row matches. Make the function
+  `SECURITY DEFINER` with `search_path = ''`. (`order_items_check_restaurant`,
+  migration 038.)
 - **Quantities can be fractional, money cannot.** Square sells by weight, so
   `order_items.quantity` and `daily_summaries.total_quantity` are `NUMERIC`. Round
   each line to a whole cent before summing: `lineCents` in TypeScript,
@@ -182,6 +215,12 @@ block, add it to this list in the same PR. Paths are under
 
 ## Square
 
+- **Catalog items carry category ids, never names.** The names are in
+  `relatedObjects` of the same response. Reading a name off the item gives
+  `undefined`, and every item is saved as "Uncategorized" with no error. The
+  payload types here are `any`, so check Square's own types in the `square`
+  package before reading a field. (`categoryNamesById` in
+  `services/square/normalizers.ts`.)
 - **SDK v37 mishandles `undefined` positional args** — produces malformed URLs with `&&&&`.
   Use the object-form call or pass only required args.
 - **OAuth revoke is seller-wide by default.** Square's `/oauth2/revoke` ends every

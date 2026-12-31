@@ -15,6 +15,7 @@ interface MenuItem {
   revenue_30d_cents: number;
   orders_30d: number;
   trend: 'up' | 'down' | 'flat';
+  source: string | null;
 }
 
 /** Below this share of the price left after cost, an item is called out. */
@@ -271,6 +272,7 @@ const MenuItemsTable = () => {
             category: editingItem.category,
             price_cents: editingItem.price_cents,
             cost_cents: editingItem.cost_cents,
+            source: editingItem.source,
           }}
           onClose={() => setEditingItem(null)}
           onSaved={handleSaved}

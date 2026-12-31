@@ -1,5 +1,6 @@
 import { supabase } from '../db';
 import { toUtcDateString, utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
+import { selectAllPaged } from '../lib/selectAllPaged';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -74,19 +75,23 @@ const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
   // prior window ends the day before current window starts
   const priorEndDateStr = utcDateDaysAgo(7, now);
 
-  const { data: rows, error } = await supabase
-    .from('daily_summaries')
-    .select('menu_item_id, date, total_quantity, total_revenue_cents, menu_items(name)')
-    .eq('restaurant_id', restaurantId)
-    .gte('date', priorStartDate)
-    .lte('date', todayDate);
-
-  if (error) throw new Error(`daily_summaries fetch failed: ${error.message}`);
+  // Every row, or an item whose sales this week are cut off looks like it stopped selling.
+  const rows = await selectAllPaged<DailySummaryRow>((from, to) =>
+    supabase
+      .from('daily_summaries')
+      .select('menu_item_id, date, total_quantity, total_revenue_cents, menu_items(name)')
+      .eq('restaurant_id', restaurantId)
+      .gte('date', priorStartDate)
+      .lte('date', todayDate)
+      .order('date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
   // Group by menu_item_id and accumulate into two windows
   const statsMap = new Map<string, ItemStats>();
 
-  for (const row of (rows ?? []) as unknown as DailySummaryRow[]) {
+  for (const row of rows) {
     const itemId = row.menu_item_id;
     const embedded = row.menu_items;
     const name = (Array.isArray(embedded) ? embedded[0]?.name : embedded?.name) ?? itemId;
@@ -125,23 +130,26 @@ const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
 
 /**
  * Fetch all alerts for this restaurant of the relevant types created within
- * the last 7 days in ONE query. Returns a Set of deduplication keys
+ * the last 7 days. Returns a Set of deduplication keys
  * formatted as `${type}|${menu_item_id ?? ''}`.
  */
 const fetchRecentAlertKeys = async (restaurantId: string): Promise<Set<string>> => {
   const sevenDaysAgo = utcDaysAgo(7);
 
-  const { data, error } = await supabase
-    .from('alerts')
-    .select('type, menu_item_id')
-    .eq('restaurant_id', restaurantId)
-    .in('type', ['no_sales', 'trending_down', 'new_top_performer', 'unusual_spike', 'traffic_drop'] as AlertType[])
-    .gte('created_at', sevenDaysAgo.toISOString());
-
-  if (error) throw new Error(`alerts dedup fetch failed: ${error.message}`);
+  const recent = await selectAllPaged<RecentAlertRow>((from, to) =>
+    supabase
+      .from('alerts')
+      .select('type, menu_item_id')
+      .eq('restaurant_id', restaurantId)
+      .in('type', ['no_sales', 'trending_down', 'new_top_performer', 'unusual_spike', 'traffic_drop'] as AlertType[])
+      .gte('created_at', sevenDaysAgo.toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
   const keys = new Set<string>();
-  for (const row of (data ?? []) as RecentAlertRow[]) {
+  for (const row of recent) {
     keys.add(`${row.type}|${row.menu_item_id ?? ''}`);
   }
   return keys;

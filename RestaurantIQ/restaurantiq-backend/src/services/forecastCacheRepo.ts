@@ -39,14 +39,20 @@ export async function saveForecast(
   trailingDays: number,
   projectionDays: number,
 ): Promise<void> {
-  const { error } = await supabase.from('forecast_cache').insert({
-    restaurant_id: restaurantId,
-    payload,
-    input_tokens: tokens.input,
-    output_tokens: tokens.output,
-    trailing_days: trailingDays,
-    projection_days: projectionDays,
-  });
+  // One row per restaurant (migration 036). generated_at is sent because the
+  // column default only applies to a new row, and the cache TTL reads it.
+  const { error } = await supabase.from('forecast_cache').upsert(
+    {
+      restaurant_id: restaurantId,
+      payload,
+      input_tokens: tokens.input,
+      output_tokens: tokens.output,
+      trailing_days: trailingDays,
+      projection_days: projectionDays,
+      generated_at: new Date().toISOString(),
+    },
+    { onConflict: 'restaurant_id' },
+  );
 
   if (error) throw new Error('Failed to save forecast cache');
 }

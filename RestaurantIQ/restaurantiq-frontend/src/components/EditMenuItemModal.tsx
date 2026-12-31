@@ -8,7 +8,7 @@ export interface MenuItemPatch {
   category: string | null;
   price_cents: number;
   cost_cents: number | null;
-  source?: string;
+  source: string | null;
 }
 
 interface Props {
@@ -16,6 +16,9 @@ interface Props {
   onClose: () => void;
   onSaved: (updated: MenuItemPatch) => void;
 }
+
+/** Sources whose syncs overwrite an item's name and category. */
+const SYNCED_FROM: Record<string, string> = { square: 'Square', doordash: 'DoorDash' };
 
 /**
  * Converts a user-facing dollar string to integer cents.
@@ -62,6 +65,8 @@ function centsToInputValue(cents: number | null): string {
 }
 
 const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
+  const syncedFrom = SYNCED_FROM[item.source ?? ''];
+
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category ?? '');
   const [costInput, setCostInput] = useState(centsToInputValue(item.cost_cents));
@@ -80,10 +85,11 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
     return () => document.removeEventListener('keydown', handler);
   }, [saving, onClose]);
 
-  // Focus the name input on mount
+  // Focus the first editable input on mount
   const nameRef = useRef<HTMLInputElement>(null);
+  const costRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    nameRef.current?.focus();
+    (nameRef.current ?? costRef.current)?.focus();
   }, []);
 
   // Abort an in-flight save if the modal unmounts mid-request
@@ -98,7 +104,7 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
     // Client-side validation
     let valid = true;
 
-    if (name.trim() === '') {
+    if (!syncedFrom && name.trim() === '') {
       setNameError('Name is required.');
       valid = false;
     } else {
@@ -115,11 +121,14 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
 
     if (!valid) return;
 
-    // Build patch body — only changed fields
+    // Send only the fields that changed. A synced name can hold stray spaces,
+    // so trimming it would look like an edit, and the server refuses those.
     const patch: { name?: string; category?: string | null; cost_cents?: number | null } = {};
-    if (name.trim() !== item.name) patch.name = name.trim();
-    const normalizedCategory = category.trim() === '' ? null : category.trim();
-    if (normalizedCategory !== item.category) patch.category = normalizedCategory;
+    if (!syncedFrom) {
+      if (name.trim() !== item.name) patch.name = name.trim();
+      const normalizedCategory = category.trim() === '' ? null : category.trim();
+      if (normalizedCategory !== item.category) patch.category = normalizedCategory;
+    }
     if (cents !== item.cost_cents) patch.cost_cents = cents;
 
     // Nothing changed — just close
@@ -171,38 +180,53 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
           Edit Menu Item
         </h2>
 
-        {/* Name */}
-        <div>
-          <label htmlFor="edit-name" className="block text-sm font-medium text-ink-2">
-            Name
-          </label>
-          <input
-            ref={nameRef}
-            id="edit-name"
-            type="text"
-            value={name}
-            disabled={saving}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
-          />
-          {nameError && <p className="mt-1 text-xs text-neg">{nameError}</p>}
-        </div>
+        {syncedFrom ? (
+          <div>
+            <p className="block text-sm font-medium text-ink-2">Name and category</p>
+            <div className="mt-1 px-3 py-2 bg-canvas border border-line rounded-md text-sm">
+              <p className="text-ink">{item.name}</p>
+              <p className="text-ink-2">{item.category ?? 'No category'}</p>
+            </div>
+            <p className="mt-1 text-xs text-ink-3">
+              These come from {syncedFrom}. Change them there and they update on the next sync.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Name */}
+            <div>
+              <label htmlFor="edit-name" className="block text-sm font-medium text-ink-2">
+                Name
+              </label>
+              <input
+                ref={nameRef}
+                id="edit-name"
+                type="text"
+                value={name}
+                disabled={saving}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
+              />
+              {nameError && <p className="mt-1 text-xs text-neg">{nameError}</p>}
+            </div>
 
-        {/* Category */}
-        <div>
-          <label htmlFor="edit-category" className="block text-sm font-medium text-ink-2">
-            Category
-          </label>
-          <input
-            id="edit-category"
-            type="text"
-            value={category}
-            disabled={saving}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="e.g. Appetizers"
-            className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
-          />
-        </div>
+            {/* Category */}
+            <div>
+              <label htmlFor="edit-category" className="block text-sm font-medium text-ink-2">
+                Category
+              </label>
+              <input
+                id="edit-category"
+                type="text"
+                value={category}
+                disabled={saving}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Appetizers"
+                className="mt-1 block w-full px-3 py-2 border border-line rounded-md text-sm focus:ring-navy-500 focus:border-navy-500 disabled:opacity-50"
+              />
+            </div>
+          </>
+        )}
 
         {/* Price (read-only — shown for context while entering cost) */}
         <div>
@@ -222,6 +246,7 @@ const EditMenuItemModal = ({ item, onClose, onSaved }: Props) => {
               $
             </span>
             <input
+              ref={costRef}
               id="edit-cost"
               type="text"
               inputMode="decimal"

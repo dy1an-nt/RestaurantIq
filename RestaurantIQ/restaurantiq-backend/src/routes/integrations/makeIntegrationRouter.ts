@@ -30,12 +30,6 @@ export interface IntegrationRouteConfig {
   environmentEnv: string;
   /** Mount POST /disconnect. */
   supportsDisconnect: boolean;
-  /**
-   * Revoke the stored access token at the provider on /disconnect. Resolves
-   * true only when the provider confirms it. Omit for a provider with no
-   * revoke call.
-   */
-  revoke?: (accessToken: string) => Promise<boolean>;
 }
 
 /**
@@ -75,7 +69,9 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
   /**
    * POST /connect: store the external id and the encrypted tokens on the
    * caller's restaurant. refresh_token and expires_in are optional and enable
-   * the automatic refresh flow; sandbox tokens usually have neither.
+   * the automatic refresh flow; sandbox tokens usually have neither. Leaving
+   * them out clears the old values: they belong to the previous token, and its
+   * past expiry would make the next sync treat the new token as expired.
    */
   router.post(
     '/connect',
@@ -87,16 +83,14 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
       const updates: Record<string, unknown> = {
         [idColumn]: body[idField],
         [columns.accessToken]: encryptToken(String(body.access_token)),
+        [columns.refreshToken]: body.refresh_token
+          ? encryptToken(String(body.refresh_token))
+          : null,
+        [columns.expiresAt]: body.expires_in
+          ? new Date(Date.now() + Number(body.expires_in) * 1000).toISOString()
+          : null,
         [columns.connected]: true,
       };
-      if (body.refresh_token) {
-        updates[columns.refreshToken] = encryptToken(String(body.refresh_token));
-      }
-      if (body.expires_in) {
-        updates[columns.expiresAt] = new Date(
-          Date.now() + Number(body.expires_in) * 1000,
-        ).toISOString();
-      }
 
       const { data, error } = await supabase
         .from('restaurants')
@@ -113,7 +107,7 @@ export function makeIntegrationRouter(config: IntegrationRouteConfig): Router {
   );
 
   if (config.supportsDisconnect) {
-    const { revoke } = config;
+    const { revoke } = tokens;
 
     /**
      * POST /disconnect: clear the stored credentials, then revoke the token at

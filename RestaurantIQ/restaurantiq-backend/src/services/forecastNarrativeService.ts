@@ -12,6 +12,9 @@ export interface NarrativeResult {
   outputTokens: number;
 }
 
+/** Most items sent to the model, so the prompt fits its context on any menu size. */
+const MAX_PROMPT_ITEMS = 300;
+
 const NARRATIVE_TOOL: Anthropic.Tool = {
   name: 'generate_purchasing_narrative',
   description: 'Generate a plain-English purchasing plan for a restaurant owner based on sales forecast data.',
@@ -85,9 +88,16 @@ export async function generateForecastNarrative(items: ForecastItem[]): Promise<
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25_000);
 
+  const promptItems =
+    items.length <= MAX_PROMPT_ITEMS
+      ? items
+      : [...items]
+          .sort((a, b) => b.projected_revenue_next_7d_cents - a.projected_revenue_next_7d_cents)
+          .slice(0, MAX_PROMPT_ITEMS);
+
   try {
     const userMessage = JSON.stringify(
-      items.map((item) => ({
+      promptItems.map((item) => ({
         name: item.name,
         category: item.category,
         projected_units_next_7d: item.projected_units_next_7d,

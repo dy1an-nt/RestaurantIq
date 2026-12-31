@@ -219,6 +219,35 @@ describe('upsertOrders', () => {
     expect(db.__rows('order_items')[0].menu_item_id).toBe(map.get('burger'));
   });
 
+  // The database rejects these, and one rejected line fails its whole batch.
+  it.each(['o-1', undefined])('drops lines with an amount the database rejects (order id %s)', async (id) => {
+    const map = await seedCatalog(['burger']);
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await upsertOrders(
+      [
+        order(id as any, [
+          ['burger', 1, 1295],
+          ['burger', 1, 0],
+          ['burger', -1, 1295],
+          ['burger', 1, -500],
+          ['burger', NaN, 1295],
+          ['burger', 1, 12.5],
+          ['burger', 0.5, 1000],
+        ]),
+      ],
+      map,
+      'doordash',
+    );
+
+    expect(db.__rows('order_items').map((l) => [l.quantity, l.unit_price_cents])).toEqual([
+      [1, 1295],
+      [1, 0],
+      [0.5, 1000],
+    ]);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('4 line items'));
+    errorSpy.mockRestore();
+  });
+
   it('keeps two sources isolated when they share an order external_id', async () => {
     const sqMap = await seedCatalog(['sq-item'], 'square');
     const ddMap = await seedCatalog(['dd-item'], 'doordash');

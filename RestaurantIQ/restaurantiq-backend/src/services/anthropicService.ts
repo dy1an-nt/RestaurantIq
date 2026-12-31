@@ -1,5 +1,6 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
 import { z } from 'zod';
+import { buildInsightsMessage } from './insightsMessage';
 
 export interface SummaryRow {
   menu_item_id: string | null;
@@ -257,21 +258,7 @@ export async function generateInsights(summaries: SummaryRow[]): Promise<Insight
   const timer = setTimeout(() => controller.abort(), 25_000);
 
   try {
-    const userMessage = JSON.stringify(
-      summaries.map((s) => {
-        const item = s.menu_items;
-        return {
-          date: s.date,
-          menu_item_name: item?.name ?? 'Unknown',
-          menu_item_category: item?.category ?? 'Unknown',
-          total_quantity: s.total_quantity,
-          total_revenue_cents: s.total_revenue_cents,
-          total_orders: s.total_orders,
-        };
-      }),
-      null,
-      2,
-    );
+    const userMessage = buildInsightsMessage(summaries);
 
     const response = await client.messages.create(
       {

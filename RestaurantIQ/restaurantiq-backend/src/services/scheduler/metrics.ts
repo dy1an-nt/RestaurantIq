@@ -32,90 +32,46 @@ export interface ProviderRetryInfo {
   next_retry_at: string | null;
 }
 
+/** What the sync_metrics SQL function returns. */
+type SyncTotals = Omit<SyncMetrics, 'success_rate'>;
+
+const NO_METRICS: SyncMetrics = {
+  total_syncs: 0,
+  successful_syncs: 0,
+  failed_syncs: 0,
+  success_rate: 0,
+  average_duration_ms: 0,
+  retry_count: 0,
+  active_sync_count: 0,
+  last_successful_sync_at: null,
+  last_failed_sync_at: null,
+};
+
 /**
  * Compute aggregate sync metrics for a restaurant from the sync_jobs table.
  * Returns sensible zero-value defaults if the restaurant has no jobs yet.
+ *
+ * The sums are done in SQL (migration 034) because the history passes the
+ * per-response row cap within weeks, and reading a capped part of it gives
+ * wrong counts with no error.
  */
 export const getRestaurantSyncMetrics = async (
   restaurantId: string,
 ): Promise<SyncMetrics> => {
-  const { data, error } = await supabase
-    .from('sync_jobs')
-    .select(
-      'status, duration_ms, retry_count, completed_at',
-    )
-    .eq('restaurant_id', restaurantId);
+  const { data, error } = await supabase.rpc('sync_metrics', {
+    p_restaurant_id: restaurantId,
+  });
 
   if (error) {
     console.error('[metrics] getRestaurantSyncMetrics failed:', error.message);
-    return {
-      total_syncs: 0,
-      successful_syncs: 0,
-      failed_syncs: 0,
-      success_rate: 0,
-      average_duration_ms: 0,
-      retry_count: 0,
-      active_sync_count: 0,
-      last_successful_sync_at: null,
-      last_failed_sync_at: null,
-    };
+    return { ...NO_METRICS };
   }
 
-  const rows = (data ?? []) as Array<{
-    status: string;
-    duration_ms: number | null;
-    retry_count: number;
-    completed_at: string | null;
-  }>;
-
-  // Terminal statuses only count toward total_syncs so "running" rows aren't
-  // double-counted. pending/pending_retry are still in-flight.
-  const terminal = rows.filter((r) =>
-    ['success', 'failed', 'failed_permanently', 'skipped'].includes(r.status),
-  );
-  const successful = rows.filter((r) => r.status === 'success');
-  const failed = rows.filter((r) =>
-    r.status === 'failed' || r.status === 'failed_permanently',
-  );
-  const active = rows.filter((r) => r.status === 'running');
-
-  const totalSyncs = terminal.length;
-  const successfulSyncs = successful.length;
-  const failedSyncs = failed.length;
-  const successRate = totalSyncs > 0 ? successfulSyncs / totalSyncs : 0;
-
-  const durationsMs = successful
-    .map((r) => r.duration_ms)
-    .filter((d): d is number => d !== null);
-  const avgDurationMs =
-    durationsMs.length > 0
-      ? Math.round(durationsMs.reduce((a, b) => a + b, 0) / durationsMs.length)
-      : 0;
-
-  const totalRetries = rows.reduce((sum, r) => sum + (r.retry_count ?? 0), 0);
-
-  // Last timestamps — find the most recent completed_at for each terminal class.
-  const lastSuccess = successful
-    .map((r) => r.completed_at)
-    .filter(Boolean)
-    .sort()
-    .reverse()[0] ?? null;
-  const lastFailed = failed
-    .map((r) => r.completed_at)
-    .filter(Boolean)
-    .sort()
-    .reverse()[0] ?? null;
-
+  const totals = data as SyncTotals;
   return {
-    total_syncs: totalSyncs,
-    successful_syncs: successfulSyncs,
-    failed_syncs: failedSyncs,
-    success_rate: successRate,
-    average_duration_ms: avgDurationMs,
-    retry_count: totalRetries,
-    active_sync_count: active.length,
-    last_successful_sync_at: lastSuccess,
-    last_failed_sync_at: lastFailed,
+    ...totals,
+    success_rate:
+      totals.total_syncs > 0 ? totals.successful_syncs / totals.total_syncs : 0,
   };
 };
 
