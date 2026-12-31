@@ -74,7 +74,7 @@ ANTHROPIC_API_KEY=sk-ant-...                          # AI insights + marketing 
 
 ```env
 NODE_ENV=production                                   # locks CORS to FRONTEND_URL (drops localhost)
-FRONTEND_URL=https://restaurantiq.vercel.app          # comma-separate multiple origins
+FRONTEND_URL=https://<your-frontend>.vercel.app       # comma-separate multiple origins
 DATABASE_URL=postgresql://USER:PASS@HOST:5432/postgres # direct/session pooler (port 5432) for the sync scheduler's advisory-lock leader election
 ```
 
@@ -245,7 +245,6 @@ setup. Read that file alongside these steps; its comments carry the reasoning.
    [migrations.md](./migrations.md)):
    ```bash
    cd restaurantiq-backend
-   DATABASE_URL=<prod> npm run migrate:baseline   # FIRST TIME ONLY - adopt existing DB
    DATABASE_URL=<prod> npm run migrate            # apply any pending migrations
    DATABASE_URL=<prod> npm run migrate:status     # expect: 0 pending
    ```
@@ -289,7 +288,8 @@ setup. Read that file alongside these steps; its comments carry the reasoning.
      unsure - a failing build fails the Vercel deploy.
 3. Add environment variables: `VITE_API_URL` (the Render URL from above),
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-4. Deploy. Note the resulting domain (e.g. `https://restaurantiq.vercel.app`).
+4. Deploy. Copy the exact domain Vercel assigns. A short name may already belong
+   to someone else, so do not guess it.
 5. Go back to Render and make sure that domain is in `FRONTEND_URL`, then
    redeploy the backend if you changed it.
 
