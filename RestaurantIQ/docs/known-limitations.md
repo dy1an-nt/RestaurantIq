@@ -24,11 +24,15 @@
   grows with the restaurant's order count, because both read every order in the
   window. The other analytics read `daily_summaries` and add it up in Node.
   Numbers and method: [benchmark](benchmarks/aggregations/README.md).
-- **Some analytics can undercount on larger menus.** Item margins, insights,
-  forecasts, alerts, menu item stats and advisor chat read `daily_summaries`
-  without paging, and the Supabase API returns at most 1,000 rows by default. A
-  menu with about 34 items selling every day passes that in 30 days, and the rest
-  is dropped without an error. The dashboard and channel margins are not affected.
+- **AI prompts summarize very large menus.** Insights send one entry per item per
+  day up to 1,000 entries. Past that, items are sent as 7-day or 14-day totals,
+  and if those do not fit, only the items with the most revenue are listed. The
+  forecast plan covers the 300 items with the most projected revenue. The
+  forecast table itself lists every item.
+- **Invalid order lines are left out.** A line with a negative or non-numeric
+  quantity or price, or a price that is not whole cents, is dropped and logged.
+  The database rejects such a line, and one rejected line would block the whole
+  sync. The order itself is kept.
 - **Ingestion is transactional per batch, not per sync.** Each batch of up to
   1,000 orders is saved with its line items or not at all, and the next sync
   picks up the rest. Orders that lost their line items before migration 032 are

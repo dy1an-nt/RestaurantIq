@@ -170,7 +170,7 @@ erDiagram
     }
     FORECAST_CACHE {
         uuid id PK
-        uuid restaurant_id FK
+        uuid restaurant_id FK,UK
         jsonb payload "full forecast result — GET reads this directly"
         int input_tokens
         int output_tokens
@@ -181,7 +181,7 @@ erDiagram
 
     RESTAURANTS ||--o{ CHAT_CONVERSATIONS : "holds"
     CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : "contains"
-    RESTAURANTS ||--o{ FORECAST_CACHE : "caches"
+    RESTAURANTS ||--o| FORECAST_CACHE : "caches"
 ```
 
 ---
@@ -204,7 +204,7 @@ As a defense-in-depth backstop, migration `024_enable_rls_backstop.sql` enables 
 
 ### Pre-computed aggregates alongside raw events
 
-`orders` and `order_items` are kept verbatim from the POS, preserving the full audit trail. During ingestion, the persistence layer rebuilds `daily_summaries` for the trailing 30 days. Most analytics queries read `daily_summaries`. Two need detail it does not hold, the hour of each order and the channel it came from, so they group raw rows in Postgres: `hourly_sales` for the dashboard heatmap and `channel_sales` for channel margins (migration 028). Both take a `restaurant_id`, and only `service_role` can execute them.
+`orders` and `order_items` are kept verbatim from the POS, preserving the full audit trail. During ingestion, the persistence layer rebuilds `daily_summaries` for the trailing 30 days. Most analytics queries read `daily_summaries`. Three need detail it does not hold, so they group raw rows in Postgres: `hourly_sales` for the dashboard heatmap, `channel_sales` for channel margins (both migration 028), and `daily_order_counts` for the number of orders per day (migration 037). `total_orders` cannot give that last one, because it is counted per item and an order with three items is in it three times. All three take a `restaurant_id`, and only `service_role` can execute them.
 
 This means:
 - New analytics queries start from a small, indexed summary table rather than a potentially large orders table.
@@ -282,3 +282,7 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 031 | `orders_unique_external_id` | `UNIQUE (restaurant_id, source, external_id)` on `orders`, replacing the index from 015 |
 | 032 | `ingest_orders_function` | `ingest_orders` SQL function; quantities become `NUMERIC` |
 | 033 | `rebuild_daily_summaries` | Data repair, no schema change: recalculates `daily_summaries` from stored orders |
+| 034 | `sync_metrics_function` | `sync_metrics` SQL function for the sync metrics totals; index on `sync_jobs (restaurant_id, created_at DESC)` |
+| 035 | `chat_and_insight_functions` | `list_chat_conversations` counts messages in SQL; `save_chat_exchange` and `set_insight_status` write related rows in one transaction |
+| 036 | `order_item_checks_and_forecast_cache` | `CHECK`s (`NOT VALID`) that `order_items.quantity` and `unit_price_cents` are not negative; one `forecast_cache` row per restaurant (deletes older rows, adds `UNIQUE (restaurant_id)` and a replace-on-insert trigger); drops the duplicate index `restaurants_user_id_idx` |
+| 037 | `daily_order_counts` | `daily_order_counts` SQL function: orders per UTC day, for insights and advisor chat |
