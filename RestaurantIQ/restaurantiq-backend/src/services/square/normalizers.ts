@@ -25,16 +25,30 @@ const toCents = (amount: bigint | number | null | undefined): number => {
   return typeof amount === 'bigint' ? Number(amount) : Number(amount);
 };
 
+/** Category id to name, from the relatedObjects of a catalog search. */
+export const categoryNamesById = (relatedObjects: SquareCatalogObject[] | undefined): Map<string, string> => {
+  const names = new Map<string, string>();
+  for (const obj of relatedObjects ?? []) {
+    if (obj.type === 'CATEGORY' && obj.categoryData?.name) names.set(obj.id, obj.categoryData.name);
+  }
+  return names;
+};
+
 /**
  * normalizeCatalogItem(squareItem) → menu_item row
  *
  * Square catalog items can have multiple variations; each has its own price.
  * For the MVP we collapse to the first variation as the "default" price.
  * Cost is unknown to Square, so it is left out and the operator fills it in via UI.
+ *
+ * Square puts only category ids on an item, so the names are passed in. The
+ * reporting category is the one its own sales reports use. categoryId is the
+ * older field.
  */
 export const normalizeCatalogItem = (
   squareItem: SquareCatalogObject,
   restaurantId: string,
+  categoryNames: Map<string, string> = new Map(),
 ): MenuItemRow | null => {
   if (!squareItem || squareItem.type !== 'ITEM' || !squareItem.itemData) return null;
   const itemData = squareItem.itemData;
@@ -49,10 +63,17 @@ export const normalizeCatalogItem = (
   // Falls back to the item id if the catalog has no variations (rare).
   const externalId = firstVariation?.id ?? squareItem.id;
 
+  const categoryIds: string[] = [
+    itemData.reportingCategory?.id,
+    ...(itemData.categories ?? []).map((c: { id?: string }) => c.id),
+    itemData.categoryId,
+  ];
+  const categoryId = categoryIds.find((id) => categoryNames.has(id));
+
   return {
     restaurant_id: restaurantId,
     name: itemData.name ?? 'Untitled',
-    category: itemData.categories?.[0]?.name ?? itemData.category?.name ?? 'Uncategorized',
+    category: categoryId ? categoryNames.get(categoryId)! : 'Uncategorized',
     price_cents: priceCents,
     source: 'square',
     external_id: externalId,

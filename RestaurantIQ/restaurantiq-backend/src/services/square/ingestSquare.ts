@@ -2,6 +2,7 @@ import { supabase } from '../../db';
 import { getSquareClient, isMockMode, refreshAccessToken, revokeAccessToken } from './squareClient';
 import { ensureFreshToken, TokenProvider } from '../ingestion/ensureFreshToken';
 import {
+  categoryNamesById,
   normalizeCatalogItem,
   normalizeOrder,
   normalizePayment,
@@ -181,8 +182,9 @@ export const ingestSquare = async (restaurantId: string): Promise<IngestResult> 
         includeRelatedObjects: true,
       });
       const items: MenuItemRow[] = [];
+      const categoryNames = categoryNamesById(result.relatedObjects);
       for (const obj of result.objects ?? []) {
-        const row = normalizeCatalogItem(obj, restaurantId);
+        const row = normalizeCatalogItem(obj, restaurantId, categoryNames);
         if (row) items.push(row);
       }
       return { items, cursor: result.cursor };

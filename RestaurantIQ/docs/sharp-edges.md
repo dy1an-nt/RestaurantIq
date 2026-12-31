@@ -215,6 +215,12 @@ block, add it to this list in the same PR. Paths are under
 
 ## Square
 
+- **Catalog items carry category ids, never names.** The names are in
+  `relatedObjects` of the same response. Reading a name off the item gives
+  `undefined`, and every item is saved as "Uncategorized" with no error. The
+  payload types here are `any`, so check Square's own types in the `square`
+  package before reading a field. (`categoryNamesById` in
+  `services/square/normalizers.ts`.)
 - **SDK v37 mishandles `undefined` positional args** — produces malformed URLs with `&&&&`.
   Use the object-form call or pass only required args.
 - **OAuth revoke is seller-wide by default.** Square's `/oauth2/revoke` ends every
