@@ -3,6 +3,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recha
 import { apiJson } from '../lib/api';
 import { formatCents, formatDollars } from '../lib/format';
 import EmptyState from '../components/EmptyState';
+import { Icon } from '../components/Icons';
 
 interface MarginItem {
   id: string;
@@ -69,53 +70,95 @@ const accentBadgeClass: Record<CategorySectionProps['accent'], string> = {
 
 const TH = 'px-4 first:pl-6 last:pr-6 py-3 text-[13px] font-medium text-ink-2 whitespace-nowrap';
 
-const CategorySection = ({ title, description, items, accent, emptyText }: CategorySectionProps) => (
-  <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
-    <div className="px-6 py-4 flex items-start justify-between gap-4">
-      <div>
-        <h2 className="text-base font-semibold text-ink">{title}</h2>
-        <p className="text-sm text-ink-3 mt-0.5">{description}</p>
+const PAGE_SIZE = 10;
+
+const PAGE_BUTTON =
+  'inline-flex items-center gap-1 h-10 px-3 rounded-md border border-line bg-surface text-[13px] font-medium text-navy-700 hover:bg-navy-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 disabled:opacity-50 disabled:pointer-events-none';
+
+const CategorySection = ({ title, description, items, accent, emptyText }: CategorySectionProps) => {
+  const [page, setPage] = useState(0);
+  const pageCount = Math.ceil(items.length / PAGE_SIZE);
+  const firstIndex = page * PAGE_SIZE;
+  const pageItems = items.slice(firstIndex, firstIndex + PAGE_SIZE);
+
+  return (
+    <div className="bg-surface rounded-lg shadow-panel overflow-hidden">
+      <div className="px-6 py-4 flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-ink">{title}</h2>
+          <p className="text-sm text-ink-3 mt-0.5">{description}</p>
+        </div>
+        <span className={`flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium ${accentBadgeClass[accent]}`}>
+          {items.length} item{items.length === 1 ? '' : 's'}
+        </span>
       </div>
-      <span className={`flex-shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium ${accentBadgeClass[accent]}`}>
-        {items.length} item{items.length === 1 ? '' : 's'}
-      </span>
-    </div>
-    {items.length === 0 ? (
-      <p className="px-6 py-6 text-sm text-ink-3">{emptyText}</p>
-    ) : (
-      <div className="overflow-x-auto">
-        <table className="w-full text-left whitespace-nowrap [&_td:first-child]:pl-6 [&_td:last-child]:pr-6">
-          <thead>
-            <tr className="bg-navy-50 border-t border-line">
-              <th className={TH}>Item</th>
-              <th className={TH}>Category</th>
-              <th className={`${TH} text-right`}>Price</th>
-              <th className={`${TH} text-right`}>Cost</th>
-              <th className={`${TH} text-right`}>Margin</th>
-              <th className={`${TH} text-right`}>30d Orders</th>
-              <th className={`${TH} text-right`}>30d Profit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id} className="border-t border-line hover:bg-canvas">
-                <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
-                <td className="px-4 py-3 text-sm text-ink-3">{item.category}</td>
-                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
-                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.cost_cents)}</td>
-                <td className={`px-4 py-3 text-right text-sm font-semibold tnum ${marginColorClass(item.margin_percent)}`}>
-                  {fmtPct(item.margin_percent)}
-                </td>
-                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{item.orders_30d}</td>
-                <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.profit_30d_cents)}</td>
+      {items.length === 0 ? (
+        <p className="px-6 py-6 text-sm text-ink-3">{emptyText}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left whitespace-nowrap [&_td:first-child]:pl-6 [&_td:last-child]:pr-6">
+            <thead>
+              <tr className="bg-navy-50 border-t border-line">
+                <th className={TH}>Item</th>
+                <th className={TH}>Category</th>
+                <th className={`${TH} text-right`}>Price</th>
+                <th className={`${TH} text-right`}>Cost</th>
+                <th className={`${TH} text-right`}>Margin</th>
+                <th className={`${TH} text-right`}>30d Orders</th>
+                <th className={`${TH} text-right`}>30d Profit</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </div>
-);
+            </thead>
+            <tbody>
+              {pageItems.map((item) => (
+                <tr key={item.id} className="border-t border-line hover:bg-canvas">
+                  <td className="px-4 py-3 text-sm font-medium text-ink">{item.name}</td>
+                  <td className="px-4 py-3 text-sm text-ink-3">{item.category}</td>
+                  <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.price_cents)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.cost_cents)}</td>
+                  <td className={`px-4 py-3 text-right text-sm font-semibold tnum ${marginColorClass(item.margin_percent)}`}>
+                    {fmtPct(item.margin_percent)}
+                  </td>
+                  <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{item.orders_30d}</td>
+                  <td className="px-4 py-3 text-right text-sm text-ink-2 tnum">{formatCents(item.profit_30d_cents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {pageCount > 1 && (
+        <nav
+          aria-label={`${title} pages`}
+          className="px-6 py-3 border-t border-line flex items-center justify-between gap-4"
+        >
+          <p className="text-[13px] text-ink-3 tnum" aria-live="polite">
+            {firstIndex + 1} to {Math.min(firstIndex + PAGE_SIZE, items.length)} of {items.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage(page - 1)}
+              disabled={page === 0}
+              className={PAGE_BUTTON}
+            >
+              <Icon name="chevron" size={16} className="rotate-90" />
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage(page + 1)}
+              disabled={page === pageCount - 1}
+              className={PAGE_BUTTON}
+            >
+              Next
+              <Icon name="chevron" size={16} className="-rotate-90" />
+            </button>
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+};
 
 /**
  * `embedded` is set when this renders inside the consolidated Margins tab shell,
