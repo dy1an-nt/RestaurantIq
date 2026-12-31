@@ -25,7 +25,7 @@ Commands (run from `restaurantiq-backend/`, with `DATABASE_URL` set):
 ```bash
 npm run migrate           # apply all pending migrations
 npm run migrate:status    # list applied vs pending; flag checksum drift
-npm run migrate:baseline  # mark all current files as applied WITHOUT running them
+npm run migrate:baseline  # mark all pending files as applied WITHOUT running them (never on production)
 npm run migrate -- --dry-run        # preview what `up` would apply
 npm run migrate:baseline -- --dry-run
 ```
@@ -87,22 +87,21 @@ Supabase branch or a scratch project restored from a recent backup.
    dump (see [operations.md](./operations.md#manual-logical-backups-defense-in-depth)).
    Migrations are forward-only; the backup is your real rollback for destructive
    changes.
-2. **First time only — adopt the runner on the existing database.** The current
-   production DB already had migrations `002`–`020` applied by hand. Tell the
-   runner they're done so it doesn't re-run them (several are not idempotent):
-   ```bash
-   DATABASE_URL=<prod> npm run migrate:baseline -- --dry-run   # review
-   DATABASE_URL=<prod> npm run migrate:baseline                # record as applied
-   DATABASE_URL=<prod> npm run migrate:status                  # expect: 0 pending
-   ```
-3. **Subsequent deploys.** Apply only the new pending files:
+2. **Apply the pending files.** Read the list before you run it:
    ```bash
    DATABASE_URL=<prod> npm run migrate:status
    DATABASE_URL=<prod> npm run migrate -- --dry-run
    DATABASE_URL=<prod> npm run migrate
    ```
-4. Run `migrate:status` again — expect `0 pending` and no drift.
-5. Deploy the application code that depends on the new schema.
+3. Run `migrate:status` again. Expect `0 pending` and no drift.
+4. Deploy the application code that depends on the new schema.
+
+> **Do not run `migrate:baseline` on production.** It records every pending file
+> as applied without running it, so the change never reaches the database and
+> `migrate:status` still reports `0 pending`. Production already uses the runner.
+> A new Supabase project does not need it either: `npm run migrate` builds
+> everything from `001`. Baseline is only for a database that already has every
+> change in `migrations/` but no `schema_migrations` table.
 
 > **Ordering with deploys:** prefer backward-compatible (expand → migrate →
 > contract) changes. Add columns/tables before the code that uses them; only
