@@ -35,9 +35,11 @@
   sync. The order itself is kept.
 - **Ingestion is transactional per batch, not per sync.** Each batch of up to
   1,000 orders is saved with its line items or not at all, and the next sync
-  picks up the rest. Orders that lost their line items before migration 032 are
-  repaired only if the provider returns them again. A normal sync looks back one
-  day, so older ones need a backfill. *(Review H3.)*
+  picks up the rest. *(Review H3.)*
+- **Synced items keep the provider's name and category.** Square and DoorDash
+  overwrite both on every sync, so the app does not let owners edit them. This
+  still applies after the provider is disconnected. Cost is the owner's and is
+  never overwritten.
 
 ## Scope
 

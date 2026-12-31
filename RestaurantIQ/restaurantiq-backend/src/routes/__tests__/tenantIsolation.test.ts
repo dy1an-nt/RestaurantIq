@@ -337,6 +337,13 @@ describe('menu items: /api/menu-items', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.cost_cents).toBe(350);
   });
+
+  it("PATCH hides another tenant's item when the name is sent", async () => {
+    seedTenants();
+    seedMenuItems();
+    const res = await request(app).patch('/api/menu-items/item-b').set(asA).send({ name: 'Mine' });
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('alerts — /api/alerts', () => {

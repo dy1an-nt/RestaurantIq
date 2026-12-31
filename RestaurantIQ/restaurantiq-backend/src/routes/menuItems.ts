@@ -46,6 +46,9 @@ const updateMenuItemSchema = z
     { message: 'No fields to update' },
   );
 
+/** Sources whose syncs overwrite an item's name and category. */
+const SYNCED_FROM: Record<string, string> = { square: 'Square', doordash: 'DoorDash' };
+
 interface MenuItemRow {
   id: string;
   name: string;
@@ -143,6 +146,22 @@ const updateMenuItem = async (req: Request, res: Response) => {
   if (name !== undefined) updates.name = name;
   if (category !== undefined) updates.category = category;
   if (cost_cents !== undefined) updates.cost_cents = cost_cents;
+
+  // The next sync would overwrite these two, so refuse them instead of losing
+  // the edit later. The source of an item never changes, so reading it first is safe.
+  if (name !== undefined || category !== undefined) {
+    const { data: item, error: itemErr } = await supabase
+      .from('menu_items')
+      .select('source')
+      .eq('id', itemId)
+      .eq('restaurant_id', restaurantId)
+      .maybeSingle();
+    if (itemErr) throw new ApiError(500, 'Failed to update menu item', { cause: itemErr });
+    const provider = SYNCED_FROM[item?.source ?? ''];
+    if (provider) {
+      throw new ApiError(409, `This item's name and category come from ${provider}. Change them there.`);
+    }
+  }
 
   const { data: updated, error: updateErr } = await supabase
     .from('menu_items')
