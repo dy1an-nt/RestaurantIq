@@ -51,6 +51,8 @@ export interface MarginAnalysisResult {
   repricingCandidates: MarginItem[];
   lowVelocityPremiumItems: MarginItem[];
   healthyPerformers: MarginItem[];
+  /** The ten items that earned the most in 30 days, whether or not they are in a group above. */
+  topProfitItems: MarginItem[];
   missingCostItems: MissingCostItem[];
 }
 
@@ -231,6 +233,12 @@ export function buildMarginAnalysis(
         .sort((a, b) => b.margin_percent - a.margin_percent)
     : [];
 
+  // Ranked from every item, because the groups above leave out most of a menu.
+  const topProfitItems: MarginItem[] = withKnownCost
+    .filter(i => i.profit_30d_cents > 0)
+    .sort((a, b) => b.profit_30d_cents - a.profit_30d_cents)
+    .slice(0, 10);
+
   // Summary uses only cost_known items so unknown-cost items don't skew the average.
   // totalProfitCents is true net (includes losses from negative-margin items).
   const averageMarginPercent =
@@ -268,6 +276,7 @@ export function buildMarginAnalysis(
     repricingCandidates,
     lowVelocityPremiumItems,
     healthyPerformers,
+    topProfitItems,
     missingCostItems,
   };
 }
