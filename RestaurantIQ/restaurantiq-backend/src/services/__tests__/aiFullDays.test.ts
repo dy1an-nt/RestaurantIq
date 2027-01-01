@@ -101,7 +101,7 @@ describe('chat', () => {
   });
 });
 
-const copy = { captions: ['Soup.'], hashtags: [], promoIdeas: [] };
+const copy = { captions: ['Soup.'], hashtags: [], promoIdeas: [{ title: 'Soup night', description: '$2 off on Mondays.' }] };
 
 describe('marketing trend', () => {
   /** The sales trend line Claude is given for an item earning `centsOn(daysAgo)` a day. */
@@ -120,6 +120,7 @@ describe('marketing trend', () => {
           total_orders: 1,
         })),
       alerts: [],
+      otherItems: [],
     });
     const message: string = createMock.mock.lastCall[0].messages[0].content;
     return message.match(/Sales trend: (.*)/)?.[1];
@@ -150,7 +151,8 @@ describe('marketing trend', () => {
 
 it('asks for marketing copy again when it comes back in the wrong shape', async () => {
   const item = { name: 'Soup', category: 'Mains', price_cents: 1000 };
-  const generate = () => generateMarketingCopy({ item, tone: 'casual', platform: 'x', summaries: [], alerts: [] });
+  const generate = () =>
+    generateMarketingCopy({ item, tone: 'casual', platform: 'x', summaries: [], alerts: [], otherItems: [] });
   const reply = (input: unknown) => ({ content: [{ type: 'tool_use', input }] });
   const broken = reply({ ...copy, captions: '["Soup."],["More soup."]' });
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -160,4 +162,58 @@ it('asks for marketing copy again when it comes back in the wrong shape', async 
 
   createMock.mockResolvedValueOnce(broken).mockResolvedValueOnce(broken);
   await expect(generate()).rejects.toThrow('expected shape');
+});
+
+it('gives marketing the rest of the menu and returns hashtags that post whole', async () => {
+  const hashtags = ['#comfort food', "chef's-pick", 'Crème_Brûlée', 'नमस्ते', '#', ' '];
+  createMock.mockResolvedValueOnce({ content: [{ type: 'tool_use', input: { ...copy, hashtags } }] });
+  const result = await generateMarketingCopy({
+    item: { name: 'Soup', category: 'Mains', price_cents: 1000 },
+    tone: 'casual',
+    platform: 'x',
+    summaries: [],
+    alerts: [],
+    otherItems: ['Bread', 'Iced Tea'],
+  });
+  expect(result.hashtags).toEqual(['comfortfood', 'chefspick', 'Crème_Brûlée', 'नमस्ते']);
+  expect(createMock.mock.lastCall[0].messages[0].content).toContain('Rest of the menu: Bread, Iced Tea');
+});
+
+it('drops promo ideas that quote more than the item costs, and asks again if none are left', async () => {
+  const idea = (description: string) => ({ title: 'Deal', description });
+  const reply = (...promoIdeas: unknown[]) => ({ content: [{ type: 'tool_use', input: { ...copy, promoIdeas } }] });
+  const generate = (price_cents: number) =>
+    generateMarketingCopy({
+      item: { name: 'Soup', category: 'Mains', price_cents },
+      tone: 'casual',
+      platform: 'x',
+      summaries: [],
+      alerts: [],
+      otherItems: ['Bread'],
+    });
+  const bundle = idea('Soup and Bread for $12.50, saves $2.');
+  const fair = idea('Soup is $8 on Mondays, or the usual $10.00 with $2 off Bread.');
+
+  createMock.mockResolvedValueOnce(reply(bundle, fair));
+  expect((await generate(1000)).promoIdeas).toEqual([fair]);
+
+  createMock.mockResolvedValueOnce(reply(bundle)).mockResolvedValueOnce(reply(fair));
+  expect((await generate(1000)).promoIdeas).toEqual([fair]);
+
+  // The captions are still worth showing.
+  createMock.mockResolvedValueOnce(reply(bundle)).mockResolvedValueOnce(reply(bundle));
+  expect(await generate(1000)).toEqual({ ...copy, promoIdeas: [] });
+
+  // So is the first answer when the second try fails.
+  createMock.mockResolvedValueOnce(reply(bundle)).mockRejectedValueOnce(new Error('overloaded'));
+  expect(await generate(1000)).toEqual({ ...copy, promoIdeas: [] });
+
+  // A discount can be more than a cheap item costs.
+  const discount = idea('$12.50 off a table order with Soup.');
+  createMock.mockResolvedValueOnce(reply(discount));
+  expect((await generate(1000)).promoIdeas).toEqual([discount]);
+
+  // Square items priced at the till are stored as 0, so there is nothing to compare with.
+  createMock.mockResolvedValueOnce(reply(fair));
+  expect((await generate(0)).promoIdeas).toEqual([fair]);
 });

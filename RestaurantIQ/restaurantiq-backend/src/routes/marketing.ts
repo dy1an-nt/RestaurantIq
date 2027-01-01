@@ -17,6 +17,9 @@ router.use(authMiddleware);
 router.use(createAiRateLimiter());
 router.use(requireRestaurant());
 
+/** Plenty to choose a pairing from, and keeps the prompt small on a very large menu. */
+const MAX_MENU_NAMES = 100;
+
 // All three fields are required non-empty strings; trimming is applied so the
 // handler (and the LLM prompt) never sees surrounding whitespace.
 const generateSchema = z.object({
@@ -73,6 +76,21 @@ router.post(
 
   if (aErr) throw new ApiError(500, 'Failed to fetch alert data', { cause: aErr });
 
+  // What else the restaurant sells, so promo ideas pair the item with real dishes.
+  const { data: menu, error: mErr } = await supabase
+    .from('menu_items')
+    .select('name')
+    .eq('restaurant_id', req.restaurantId!)
+    .order('name', { ascending: true })
+    .limit(MAX_MENU_NAMES);
+
+  if (mErr) throw new ApiError(500, 'Failed to fetch menu', { cause: mErr });
+
+  // Square and DoorDash can each have a row for the same dish.
+  const otherItems = Array.from(new Set((menu ?? []).map((m) => m.name as string))).filter(
+    (name) => name !== item.name,
+  );
+
   try {
     const result = await generateMarketingCopy({
       item: {
@@ -94,6 +112,7 @@ router.post(
         title: string;
         message: string;
       }>,
+      otherItems,
     });
 
     return res.json({ data: result, error: null });

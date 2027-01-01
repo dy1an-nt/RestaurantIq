@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiJson } from './api';
 import { useAuth } from '../components/auth/AuthContext';
+import { useTabReturns } from './useTabReturns';
 
 interface AlertRow {
   is_read: boolean;
@@ -13,6 +14,7 @@ interface AlertRow {
  */
 export function useUnreadAlerts(): number {
   const { session } = useAuth();
+  const tabReturns = useTabReturns();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function useUnreadAlerts(): number {
       cancelled = true;
       controller.abort();
     };
-  }, [session]);
+  }, [session, tabReturns]);
 
   return count;
 }

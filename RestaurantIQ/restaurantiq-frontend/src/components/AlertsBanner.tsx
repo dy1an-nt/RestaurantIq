@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { apiJson } from '../lib/api';
 import { useAuth } from './auth/AuthContext';
 import { DEMO_READ_ONLY } from '../lib/demo';
+import { useTabReturns } from '../lib/useTabReturns';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -52,6 +53,7 @@ async function maybeNotify(count: number): Promise<void> {
 const AlertsBanner = () => {
   const { session, isDemo } = useAuth();
   const navigate = useNavigate();
+  const tabReturns = useTabReturns();
   const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [dismissed, setDismissed] = useState(false);
@@ -89,7 +91,7 @@ const AlertsBanner = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [session, isDemo]);
+  }, [session, isDemo, tabReturns]);
 
   const handleDismissAll = async () => {
     if (!session || isDismissing) return;

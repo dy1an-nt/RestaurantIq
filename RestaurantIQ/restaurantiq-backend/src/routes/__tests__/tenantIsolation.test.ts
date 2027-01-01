@@ -480,6 +480,26 @@ describe('marketing — /api/marketing/generate', () => {
     expect(res.status).toBe(404);
     expect(generateMarketingCopyMock).not.toHaveBeenCalled();
   });
+
+  it("names only the caller's other items, once each", async () => {
+    seedTenants();
+    const row = (id: string, restaurant_id: string, name: string) => ({ id, restaurant_id, name, category: 'Mains', price_cents: 1000 });
+    fake.__seed('menu_items', [
+      row('soup', REST_A, 'Soup'),
+      row('soup-doordash', REST_A, 'Soup'),
+      row('tea', REST_A, 'Tea'),
+      row('bread', REST_A, 'Bread'),
+      row('bread-doordash', REST_A, 'Bread'),
+      row('pizza', REST_B, 'Pizza'),
+    ]);
+    generateMarketingCopyMock.mockResolvedValueOnce({ captions: [], hashtags: [], promoIdeas: [] });
+    const res = await request(app)
+      .post('/api/marketing/generate')
+      .set(asA)
+      .send({ menuItemId: 'soup', tone: 'fun', platform: 'instagram' });
+    expect(res.status).toBe(200);
+    expect(generateMarketingCopyMock.mock.lastCall![0].otherItems).toEqual(['Bread', 'Tea']);
+  });
 });
 
 describe('analytics — /api/analytics', () => {
