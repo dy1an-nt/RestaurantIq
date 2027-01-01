@@ -50,6 +50,7 @@ interface ItemStats {
   priorRevenue: number;    // integer cents
   currentQty: number;
   priorQty: number;
+  todayQty: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -57,23 +58,25 @@ interface ItemStats {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetch daily_summaries joined with menu_items(name) for the last 14 days.
+ * Fetch daily_summaries joined with menu_items(name) for the last 14 full days.
  * Returns two windows:
- *   current week  = days 0–6  from today (inclusive, UTC)
- *   prior week    = days 7–13 from today (inclusive, UTC)
+ *   current week  = days 1–7  before today (inclusive, UTC)
+ *   prior week    = days 8–14 before today (inclusive, UTC)
+ * Today is in neither. Its sales are still coming in, so counting it as a full
+ * day reports drops that did not happen. Only its quantity is kept, for no_sales.
  */
 const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
   // Compute window boundaries in UTC
   const now = new Date();
 
-  // current window: today back to 6 days ago  (0 <= age <= 6)
-  const currentStartDate = utcDateDaysAgo(6, now);
-  // prior window: 7 days ago back to 13 days ago  (7 <= age <= 13)
-  const priorStartDate = utcDateDaysAgo(13, now);
+  // current window: yesterday back to 7 days ago  (1 <= age <= 7)
+  const currentStartDate = utcDateDaysAgo(7, now);
+  // prior window: 8 days ago back to 14 days ago  (8 <= age <= 14)
+  const priorStartDate = utcDateDaysAgo(14, now);
   const todayDate = toUtcDateString(now);
 
   // prior window ends the day before current window starts
-  const priorEndDateStr = utcDateDaysAgo(7, now);
+  const priorEndDateStr = utcDateDaysAgo(8, now);
 
   // Every row, or an item whose sales this week are cut off looks like it stopped selling.
   const rows = await selectAllPaged<DailySummaryRow>((from, to) =>
@@ -105,17 +108,20 @@ const fetchItemStats = async (restaurantId: string): Promise<ItemStats[]> => {
         priorRevenue: 0,
         currentQty: 0,
         priorQty: 0,
+        todayQty: 0,
       });
     }
 
     const stats = statsMap.get(itemId)!;
 
-    if (date >= currentStartDate && date <= todayDate) {
-      // current week: days 0–6
+    if (date === todayDate) {
+      stats.todayQty += row.total_quantity;
+    } else if (date >= currentStartDate) {
+      // current week: days 1–7
       stats.currentRevenue += row.total_revenue_cents;
       stats.currentQty += row.total_quantity;
     } else if (date >= priorStartDate && date <= priorEndDateStr) {
-      // prior week: days 7–13
+      // prior week: days 8–14
       stats.priorRevenue += row.total_revenue_cents;
       stats.priorQty += row.total_quantity;
     }
@@ -173,15 +179,15 @@ const evaluateAlerts = (items: ItemStats[]): AlertCandidate[] => {
   const priorTop3Ids = new Set(byPriorRevenue.slice(0, 3).map((i) => i.menuItemId));
 
   for (const item of items) {
-    const { menuItemId, name, currentRevenue, priorRevenue, currentQty, priorQty } = item;
+    const { menuItemId, name, currentRevenue, priorRevenue, currentQty, priorQty, todayQty } = item;
 
     // ------------------------------------------------------------------
     // Rule: no_sales — severity: warning
-    // Fired when an item had meaningful sales last week but zero this week.
-    // Threshold: priorQty > 0 AND currentQty === 0 AND priorRevenue > 500 cents
+    // Fired when an item had meaningful sales last week but zero since, today included.
+    // Threshold: priorQty > 0, currentQty and todayQty === 0, priorRevenue > 500 cents
     // ($5 minimum avoids noise from $0.01 test items).
     // ------------------------------------------------------------------
-    if (priorQty > 0 && currentQty === 0 && priorRevenue > 500) {
+    if (priorQty > 0 && currentQty === 0 && todayQty === 0 && priorRevenue > 500) {
       alerts.push({
         menu_item_id: menuItemId,
         type: 'no_sales',

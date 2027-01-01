@@ -50,8 +50,9 @@ export function computeDemoFacts(now: Date): DemoFacts {
         dayCents += cents;
         add(revenue, key, cents);
         add(units, key, line.quantity);
-        if (age < 7) add(current, key, cents);
-        else if (age < 14) add(prior, key, cents);
+        // The same full weeks as alertsService, which leaves today out.
+        if (age >= 1 && age <= 7) add(current, key, cents);
+        else if (age >= 8 && age <= 14) add(prior, key, cents);
       }
     }
     revenueCents += dayCents;
@@ -93,7 +94,7 @@ export function demoInsights(facts: DemoFacts): Insight[] {
       category: 'sales_anomaly',
       priority: 'high',
       title: `${sliding.item.name} is losing ground`,
-      explanation: `${sliding.item.name} brought in ${dollars(sliding.currentCents)} in the last 7 days, against ${dollars(sliding.priorCents)} the week before.`,
+      explanation: `${sliding.item.name} brought in ${dollars(sliding.currentCents)} in the last 7 full days, against ${dollars(sliding.priorCents)} the week before.`,
       metric: `Down ${sliding.declinePercent}% week over week`,
       impact: `${dollars(sliding.priorCents - sliding.currentCents)} less revenue than the week before`,
       action: 'Check for quality or availability problems first, then feature it for a week before deciding whether to cut it.',
@@ -171,7 +172,7 @@ export function demoConversation(facts: DemoFacts): DemoConversation {
       {
         role: 'assistant',
         content:
-          `Start with ${sliding.item.name}. It brought in ${dollars(sliding.currentCents)} in the last 7 days, down ${sliding.declinePercent}% from ${dollars(sliding.priorCents)} the week before.\n\n` +
+          `Start with ${sliding.item.name}. It brought in ${dollars(sliding.currentCents)} in the last 7 full days, down ${sliding.declinePercent}% from ${dollars(sliding.priorCents)} the week before.\n\n` +
           `Then look at the price of ${thinnest.item.name}. At ${price(thinnest.item.price_cents)} it keeps ${thinnest.marginPercent}% after food cost, the lowest margin on the menu.`,
       },
       { role: 'user', content: 'Which dish should I promote?' },
