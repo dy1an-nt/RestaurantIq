@@ -290,3 +290,4 @@ Every migration is a plain SQL file applied in order by a custom runner (`src/sc
 | 037 | `daily_order_counts` | `daily_order_counts` SQL function: orders per UTC day, for insights and advisor chat |
 | 038 | `same_restaurant_links` | Foreign keys to `menu_items`, `insights` and `chat_conversations` now include `restaurant_id`; triggers stop an order line from using another restaurant's menu item and stop `orders` and `menu_items` from changing restaurant; deleting a menu item now keeps its `daily_summaries` rows and deletes its alerts |
 | 039 | `base_table_cleanup` | Drops a duplicate unique constraint on `daily_summaries`; `order_items.order_id` is `NOT NULL` |
+| 040 | `chat_titles` | `save_chat_exchange` names a conversation after its first question; conversations with the default title are renamed the same way |
