@@ -284,10 +284,10 @@ A running record of every notable bug found during development: what broke, how 
 
 ### 24. Steady items were reported as falling
 
-**Symptom.** The dashboard marked seven of 13 items "Declining" when two had really dropped by 20%. Alerts said Mushroom Risotto was down 26% in a week when its full days were up 14%.
+**Symptom.** The dashboard marked seven of 13 items "Declining" when two had really dropped by 20%. Alerts said Mushroom Risotto was down 26% in a week when its full days were up 14%. The forecast projected 58 units for an item that sells a steady 70 a week.
 
-**Diagnosis.** Both features compared periods of different lengths. The dashboard trend set about 13 days against the 17 before them. Alerts compared 7 days with 7, but the newer 7 included today, which had only just started in UTC and had no sales yet.
+**Diagnosis.** All three features compared periods of different lengths. The dashboard trend set about 13 days against the 17 before them. Alerts compared 7 days with 7, but the newer 7 included today, which had only just started in UTC and had no sales yet. The forecast ended its history with today, so its last 7 days were short and its trend line bent down at the end.
 
-**Fix.** The trend compares the last 14 full days with the 14 before, and alerts compare the last 7 full days with the 7 before. Today is in neither. The "zero sales" alert still checks today, so it never claims an item has stopped selling on a day it sold.
+**Fix.** The trend compares the last 14 full days with the 14 before, and alerts compare the last 7 full days with the 7 before. The forecast reads the 28 full days before today. Today is in none of them. The "zero sales" alert still checks today, so it never claims an item has stopped selling on a day it sold.
 
 **Lesson.** Before comparing two totals, check that they cover the same amount of time. Test with a steady seller and no sales today, because a full set of test days hides the fault.

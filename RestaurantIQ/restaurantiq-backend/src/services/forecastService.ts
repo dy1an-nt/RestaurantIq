@@ -106,10 +106,11 @@ export function buildForecast(
     });
   }
 
-  // Build date arrays for trailing window
+  // Build date arrays for trailing window. It ends yesterday, because today's
+  // sales are still coming in and would pull every item's trend down.
   const today = new Date();
   const trailingDates: string[] = [];
-  for (let i = trailingDays - 1; i >= 0; i--) {
+  for (let i = trailingDays; i >= 1; i--) {
     trailingDates.push(utcDateDaysAgo(i, today));
   }
   const last7Dates = trailingDates.slice(-7);
