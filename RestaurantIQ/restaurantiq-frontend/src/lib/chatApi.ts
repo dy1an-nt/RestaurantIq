@@ -13,7 +13,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   context_meta: {
-    summaries_count?: number;
+    days_count?: number;
     orders_count?: number;
     menu_items_count?: number;
     date_range?: { from: string; to: string };

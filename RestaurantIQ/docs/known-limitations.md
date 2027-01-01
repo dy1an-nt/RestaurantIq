@@ -93,4 +93,8 @@
 ## AI features
 
 - Chat is capped per day and to an 8-turn context window; insights return 3-6
-  items. These are deliberate cost/quality controls, not bugs.
+  items, or fewer when one quotes a figure that is not in the sales data. These
+  are deliberate cost/quality controls, not bugs.
+- The check on AI figures confirms that an amount is in the data. It cannot tell
+  when a real amount is quoted for the wrong item or period.
+- Chat can only see the last 30 days of sales.

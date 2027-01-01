@@ -68,20 +68,45 @@ describe('insights', () => {
 });
 
 describe('chat', () => {
+  it('lists full weekends, ending with last weekend', async () => {
+    const weekendsOn = async (now: string) => {
+      jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick', 'setImmediate', 'setTimeout'] });
+      try {
+        return (await buildChatContext(REST, 'Test')).context.weekends;
+      } finally {
+        jest.useRealTimers();
+      }
+    };
+    const lastTwo = [
+      { from: '2026-12-19', to: '2026-12-20', friday_before: '2026-12-18' },
+      { from: '2026-12-26', to: '2026-12-27', friday_before: '2026-12-25' },
+    ];
+    expect((await weekendsOn('2026-12-28T00:30:00Z')).slice(-2)).toEqual(lastTwo); // Monday
+    expect((await weekendsOn('2027-01-01T12:00:00Z')).slice(-2)).toEqual(lastTwo); // Friday
+    expect((await weekendsOn('2027-01-03T23:30:00Z')).slice(-2)).toEqual(lastTwo); // Sunday
+  });
+
   it('keeps today, marked as unfinished', async () => {
     seedDays([1, 0]);
     const { context } = await buildChatContext(REST, 'Test');
+    const weekday = expect.any(String);
     expect(context.daily_revenue).toEqual([
-      { date: utcDateDaysAgo(1), revenue_cents: 1000, orders: 1 },
-      { date: utcDateDaysAgo(0), revenue_cents: 1000, orders: 1, unfinished: true },
+      { date: utcDateDaysAgo(1), weekday, revenue: '$10.00', orders: 1 },
+      { date: utcDateDaysAgo(0), weekday, revenue: '$10.00', orders: 1, unfinished: true },
     ]);
+    // Every total leaves today out.
+    expect(context.restaurant_totals.last_7_days).toMatchObject({ revenue: '$10.00', orders: 1 });
+    expect(context.top_items_by_revenue_30d[0].last_30_days).toEqual({ revenue: '$10.00', units: 1 });
+    expect(context.category_breakdown_30d).toEqual([{ category: 'Mains', revenue: '$10.00', units: 1, item_count: 1 }]);
   });
 });
+
+const copy = { captions: ['Soup.'], hashtags: [], promoIdeas: [] };
 
 describe('marketing trend', () => {
   /** The sales trend line Claude is given for an item earning `centsOn(daysAgo)` a day. */
   const trend = async (centsOn: (daysAgo: number) => number) => {
-    createMock.mockResolvedValue({ content: [{ type: 'tool_use', input: {} }] });
+    createMock.mockResolvedValue({ content: [{ type: 'tool_use', input: copy }] });
     await generateMarketingCopy({
       item: { name: 'Soup', category: 'Mains', price_cents: 1000 },
       tone: 'casual',
@@ -121,4 +146,18 @@ describe('marketing trend', () => {
     expect(await trend((ago) => (ago <= 28 ? 1000 : 0))).toBe('flat');
     expect(await trend(() => 0)).toBe('not enough history');
   });
+});
+
+it('asks for marketing copy again when it comes back in the wrong shape', async () => {
+  const item = { name: 'Soup', category: 'Mains', price_cents: 1000 };
+  const generate = () => generateMarketingCopy({ item, tone: 'casual', platform: 'x', summaries: [], alerts: [] });
+  const reply = (input: unknown) => ({ content: [{ type: 'tool_use', input }] });
+  const broken = reply({ ...copy, captions: '["Soup."],["More soup."]' });
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  createMock.mockResolvedValueOnce(broken).mockResolvedValueOnce(reply(copy));
+  expect(await generate()).toEqual(copy);
+
+  createMock.mockResolvedValueOnce(broken).mockResolvedValueOnce(broken);
+  await expect(generate()).rejects.toThrow('expected shape');
 });

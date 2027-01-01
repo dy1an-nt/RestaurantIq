@@ -1,4 +1,5 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
+import { formatCents } from '../lib/formatCents';
 import { ForecastItem } from './forecastService';
 
 export interface ForecastNarrative {
@@ -48,13 +49,21 @@ const SYSTEM_PROMPT = `You are a purchasing advisor for a restaurant owner. Your
 weekly sales forecast data into a clear, actionable purchasing plan that saves the owner money and \
 prevents stockouts.
 
-You will receive a JSON array of forecast items, each containing:
+You will receive a JSON object. Every amount is already in dollars and every total is already added up.
+
+total has the whole forecast:
+- projected_revenue_next_7d: projected revenue for next week
+- actual_revenue_last_7d: what the same items brought in last week
+- revenue_change: the difference between the two
+
+items has each menu item:
 - name: menu item name
 - category: item category
 - projected_units_next_7d: how many units we expect to sell next week (computed from historical trends)
 - actual_units_last_7d: how many units actually sold last week
-- projected_revenue_next_7d_cents: projected revenue in cents (divide by 100 for dollars)
-- actual_revenue_last_7d_cents: actual revenue last week in cents
+- projected_revenue_next_7d: projected revenue for next week
+- actual_revenue_last_7d: actual revenue last week
+- revenue_change: projected revenue minus last week's
 - trend_direction: "up", "down", or "flat"
 - percent_change: percentage change from last week to next week's projection
 - confidence: "high", "medium", or "low" based on available history
@@ -74,9 +83,9 @@ Your task is to produce a purchasing narrative with:
    - Prioritizes the callouts by financial impact — biggest dollar opportunities first
 
 Rules:
-- Always convert cents to dollars in your text (e.g., 150000 cents → $1,500)
+- Copy every number exactly as it is written. Never add up, subtract or estimate one yourself, because the owner orders stock from it
 - Cite specific projected unit counts and revenue figures
-- Do not invent information beyond what's in the data
+- Do not invent information beyond what's in the data. It has no costs, margins, ingredients on hand or reasons for a change
 - Be direct — owners need actionable guidance, not general restaurant business advice
 - Flag any "low confidence" items as uncertain: "...though this projection is based on limited history"
 - If trend_direction is "flat" for most items, say so — a stable week is useful information
@@ -96,21 +105,27 @@ export async function generateForecastNarrative(items: ForecastItem[]): Promise<
           .slice(0, MAX_PROMPT_ITEMS);
 
   try {
-    const userMessage = JSON.stringify(
-      promptItems.map((item) => ({
+    const inDollars = (projectedCents: number, actualCents: number) => ({
+      projected_revenue_next_7d: formatCents(projectedCents),
+      actual_revenue_last_7d: formatCents(actualCents),
+      revenue_change: formatCents(projectedCents - actualCents),
+    });
+    const userMessage = JSON.stringify({
+      total: inDollars(
+        items.reduce((sum, item) => sum + item.projected_revenue_next_7d_cents, 0),
+        items.reduce((sum, item) => sum + item.actual_revenue_last_7d_cents, 0),
+      ),
+      items: promptItems.map((item) => ({
         name: item.name,
         category: item.category,
         projected_units_next_7d: item.projected_units_next_7d,
         actual_units_last_7d: item.actual_units_last_7d,
-        projected_revenue_next_7d_cents: item.projected_revenue_next_7d_cents,
-        actual_revenue_last_7d_cents: item.actual_revenue_last_7d_cents,
+        ...inDollars(item.projected_revenue_next_7d_cents, item.actual_revenue_last_7d_cents),
         trend_direction: item.trend_direction,
         percent_change: item.percent_change,
         confidence: item.confidence,
       })),
-      null,
-      2,
-    );
+    });
 
     const response = await client.messages.create(
       {

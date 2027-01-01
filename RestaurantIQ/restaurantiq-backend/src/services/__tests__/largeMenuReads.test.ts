@@ -89,20 +89,21 @@ it('margins cover every item and every sale', async () => {
 
 it('insights read every daily summary and count each order once', async () => {
   const { rows, meta } = await fetchInsightInputs(REST);
-  expect(sum(rows, (r) => r.total_revenue_cents)).toBe(TOTAL_CENTS);
+  expect(sum(rows, (r) => r.total_revenue_cents ?? 0)).toBe(TOTAL_CENTS);
   expect(meta).toMatchObject({ daysWithData: 2, itemsAnalyzed: ITEMS, ordersAnalyzed: 6 });
 });
 
 it('chat context covers every sale and counts each order once', async () => {
   const { context, meta } = await buildChatContext(REST, 'Test');
   expect(context.daily_revenue).toEqual([
-    { date: utcDateDaysAgo(8), revenue_cents: ITEMS * REVENUE_CENTS, orders: 3 },
-    { date: utcDateDaysAgo(1), revenue_cents: ITEMS * REVENUE_CENTS, orders: 3 },
+    expect.objectContaining({ date: utcDateDaysAgo(8), revenue: '$7,200.00', orders: 3 }),
+    expect.objectContaining({ date: utcDateDaysAgo(1), revenue: '$7,200.00', orders: 3 }),
   ]);
+  expect(context.restaurant_totals.last_14_days).toEqual({ revenue: '$14,400.00', orders: 6, average_order: '$2,400.00' });
   expect(context.category_breakdown_30d).toEqual([
-    { category: 'Mains', revenue_cents: TOTAL_CENTS, units: 2400, item_count: ITEMS },
+    { category: 'Mains', revenue: '$14,400.00', units: 2400, item_count: ITEMS },
   ]);
-  expect(meta).toMatchObject({ orders_count: 6, menu_items_count: ITEMS, summaries_count: 2400 });
+  expect(meta).toMatchObject({ orders_count: 6, menu_items_count: ITEMS, days_count: 2 });
 });
 
 it('forecast inputs hold the whole menu and all of its history', async () => {

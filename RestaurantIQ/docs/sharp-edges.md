@@ -24,6 +24,9 @@ block, add it to this list in the same PR. Paths are under
 | Turn `?days=` into a date window | `windowQuerySchema`, `resolveWindow` | backend `lib/analyticsWindow.ts` |
 | Query the database | the `supabase` client | backend `db.ts` |
 | Multiply a quantity by a price in cents | `lineCents(quantity, unitCents)`, which matches Postgres `round(quantity * cents)` | backend `lib/lineCents.ts` |
+| Write an amount of money in text | `formatCents(cents)`, e.g. `$1,234.50` | backend `lib/formatCents.ts` |
+| Give Claude sales totals or comparisons | `buildSalesFigures` for the fixed periods, `totalRanges` for any dates | backend `services/salesFigures.ts` |
+| Check the dollar amounts and percentages in an AI answer | `figuresNotIn(text, given)` lists the ones that are not in the data | backend `services/figuresNotIn.ts` |
 | Read every row of a query that can pass 1,000 rows | `selectAllPaged(build)`, with an `.order()` that ends in a unique column | backend `lib/selectAllPaged.ts` |
 | Count orders per day | `fetchDailyOrderCounts(restaurantId, fromDate)`. Never add up `daily_summaries.total_orders` across items | backend `services/dailyOrderCounts.ts` |
 | Call the backend from the UI | `apiJson<T>(path, init)` returns `data` or throws the server's `error`. A view that must fail quietly catches the throw. Use bare `apiFetch` only when the raw `Response` matters | frontend `lib/api.ts` |
@@ -112,6 +115,14 @@ block, add it to this list in the same PR. Paths are under
   it unfinished and say so in the prompt. (`fetchInsightInputs` in
   `services/insightsService.ts`, `buildChatContext` in
   `services/chatDataContextBuilder.ts`.)
+- **Never let Claude do arithmetic.** It adds up long lists wrongly, turns cents into
+  the wrong dollars, and makes up a figure it was not given. Work out every total
+  and change in code and send it in dollars, written the way it should be quoted.
+  If a question can need any figure, as in chat, give the model a tool that asks
+  our code for it, and check its arguments: dates outside the loaded data must not
+  come back as $0. Then check the figures in the answer. Example values in prompts
+  and tool descriptions matter too, because the model copies how they were made.
+  (`services/salesFigures.ts`, `services/figuresNotIn.ts`, bug #25 in `bugs.md`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 - **Check the row again when you write after a network call.** The owner can

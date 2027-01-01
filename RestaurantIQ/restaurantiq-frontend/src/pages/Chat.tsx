@@ -3,7 +3,7 @@ import { useAuth } from '../components/auth/AuthContext';
 import {
   listConversations, createConversation, getMessages,
   sendMessage, renameConversation, deleteConversation,
-  Conversation, ChatMessage,
+  Conversation, ChatMessage, ChatUsage,
 } from '../lib/chatApi';
 import MessageThread from '../components/chat/MessageThread';
 import Composer from '../components/chat/Composer';
@@ -21,7 +21,7 @@ export default function Chat() {
   const [error, setError] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [titleInput, setTitleInput] = useState('');
-  const [capHit, setCapHit] = useState(false);
+  const [usage, setUsage] = useState<ChatUsage | null>(null);
 
   const loadConversations = useCallback(async () => {
     if (!session) return;
@@ -88,9 +88,9 @@ export default function Chat() {
     setSending(true);
     setError(null);
     try {
-      const { message, usage } = await sendMessage(activeId, content);
+      const { message, usage: latestUsage } = await sendMessage(activeId, content);
       setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content, context_meta: {}, created_at: new Date().toISOString() }, message]);
-      if (usage.messages_today >= usage.daily_cap) setCapHit(true);
+      setUsage(latestUsage);
       await loadConversations();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to send message');
@@ -122,6 +122,7 @@ export default function Chat() {
     }
   }
 
+  const capHit = usage !== null && usage.messages_today >= usage.daily_cap;
   const activeConv = conversations.find((c) => c.id === activeId);
 
   function relativeTime(iso: string) {
@@ -223,7 +224,7 @@ export default function Chat() {
               )}
             </div>
 
-            {!isDemo && <DailyCapBanner />}
+            {!isDemo && <DailyCapBanner latest={usage} />}
 
             {error && (
               <div className="mx-4 mt-2 px-3 py-2 rounded-md bg-neg-bg text-xs text-neg">{error}</div>

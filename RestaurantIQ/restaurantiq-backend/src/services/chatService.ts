@@ -1,7 +1,17 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
+import { z } from 'zod';
 import { supabase } from '../db';
 import { buildChatContext, ChatContextMeta } from './chatDataContextBuilder';
-import { CHAT_SYSTEM_PROMPT, ANSWER_QUESTION_TOOL } from './chatPrompt';
+import { figuresNotIn } from './figuresNotIn';
+import { CHAT_SYSTEM_PROMPT, ANSWER_QUESTION_TOOL, TOTAL_SALES_TOOL } from './chatPrompt';
+
+/** Calls to Claude for one question. The last one has to answer, so it cannot run on. */
+const MAX_CALLS = 4;
+
+const totalSalesInput = z.object({
+  ranges: z.array(z.object({ from: z.string(), to: z.string() })),
+  item_name: z.string().nullish(),
+});
 
 interface AssistantMessage {
   id: string;
@@ -42,7 +52,11 @@ export async function sendMessage(
   const recentHistory = (history ?? []).reverse();
 
   // Build data context
-  const { context, meta } = await buildChatContext(restaurantId, restaurantName);
+  const { context, meta, totalFor } = await buildChatContext(restaurantId, restaurantName);
+
+  const question = `Restaurant data:\n${JSON.stringify(context, null, 2)}\n\nQuestion: ${userContent}`;
+  // What an answer may quote figures from. Earlier answers are left out, because they may be wrong.
+  const given = [question, ...recentHistory.filter((m) => m.role === 'user').map((m) => m.content)];
 
   // Compose Claude messages: history + new user message with data context
   const claudeMessages: Anthropic.MessageParam[] = [
@@ -50,10 +64,7 @@ export async function sendMessage(
       role: m.role as 'user' | 'assistant',
       content: m.content,
     })),
-    {
-      role: 'user' as const,
-      content: `Restaurant data:\n${JSON.stringify(context, null, 2)}\n\nQuestion: ${userContent}`,
-    },
+    { role: 'user' as const, content: question },
   ];
 
   const client = new Anthropic();
@@ -65,26 +76,59 @@ export async function sendMessage(
   let outputTokens = 0;
 
   try {
-    const response = await client.messages.create(
-      {
-        model: process.env.ANTHROPIC_MODEL ?? 'claude-haiku-4-5-20251001',
-        max_tokens: 1024,
-        system: [{ type: 'text', text: CHAT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-        tools: [ANSWER_QUESTION_TOOL],
-        tool_choice: { type: 'tool', name: 'answer_question' },
-        messages: claudeMessages,
-      },
-      { signal: controller.signal },
-    );
+    const ask = async (toolChoice: Anthropic.ToolChoice): Promise<Anthropic.ToolUseBlock> => {
+      const response = await client.messages.create(
+        {
+          model: process.env.ANTHROPIC_MODEL ?? 'claude-haiku-4-5-20251001',
+          max_tokens: 1024,
+          system: [{ type: 'text', text: CHAT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+          tools: [TOTAL_SALES_TOOL, ANSWER_QUESTION_TOOL],
+          tool_choice: toolChoice,
+          messages: claudeMessages,
+        },
+        { signal: controller.signal },
+      );
+      inputTokens += response.usage.input_tokens;
+      outputTokens += response.usage.output_tokens;
 
-    const toolBlock = response.content.find(
-      (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
-    );
-    if (!toolBlock) throw new Error('No tool_use block in response');
+      const toolBlock = response.content.find(
+        (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
+      );
+      if (!toolBlock) throw new Error('No tool_use block in response');
+      return toolBlock;
+    };
 
-    answerText = (toolBlock.input as { answer: string }).answer;
-    inputTokens = response.usage.input_tokens;
-    outputTokens = response.usage.output_tokens;
+    for (let call = 1; ; call++) {
+      const isLast = call === MAX_CALLS;
+      const toolBlock = await ask(
+        isLast
+          ? { type: 'tool', name: ANSWER_QUESTION_TOOL.name }
+          : { type: 'any', disable_parallel_tool_use: true },
+      );
+
+      let result: string;
+      if (toolBlock.name === TOTAL_SALES_TOOL.name) {
+        const input = totalSalesInput.safeParse(toolBlock.input);
+        result = JSON.stringify(
+          input.success
+            ? totalFor(input.data.ranges, input.data.item_name ?? undefined)
+            : { error: 'ranges must be a list of { from, to } dates.' },
+        );
+        given.push(result);
+      } else {
+        answerText = (toolBlock.input as { answer: string }).answer;
+        const unknown = figuresNotIn(answerText ?? '', given.join('\n'));
+        if (isLast || unknown.length === 0) break;
+        result =
+          `The owner has not seen this answer yet. These figures are not in the data: ${unknown.join(', ')}. ` +
+          'Get them from total_sales, or answer again without them. Do not mention this correction.';
+      }
+
+      claudeMessages.push(
+        { role: 'assistant', content: [toolBlock] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolBlock.id, content: result }] },
+      );
+    }
   } catch (err) {
     if (err instanceof APIError) {
       console.error(`[chat] Anthropic API error ${err.status}:`, err.message);

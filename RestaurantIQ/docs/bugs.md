@@ -291,3 +291,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** The trend compares the last 14 full days with the 14 before, and alerts compare the last 7 full days with the 7 before. The forecast reads the 28 full days before today. Today is in none of them. Insights send the 30 full days before today, marketing uses the same 14-day periods as the dashboard trend and claims none until sales go back 28 days, and chat still gets today but marked as unfinished. The "zero sales" alert still checks today, so it never claims an item has stopped selling on a day it sold.
 
 **Lesson.** Before comparing two totals, check that they cover the same amount of time. Test with a steady seller and no sales today, because a full set of test days hides the fault.
+
+---
+
+### 25. The AI quoted sales figures that were wrong
+
+**Symptom.** Checked against real sales, insights said Wagyu Burger had grown from $188,600 to $315,800, up 67%. It had grown from $2,156 to $2,520, up 17%. The forecast summary gave next week's total as $641 when the table under it added up to $6,951. Chat called a week that was up 2.4% a 5.9% drop. Marketing captions claimed "hand-breaded" chicken and "81 people got it right last month". Separately, the forecast for a dish with identical sales every week moved between 7.7% down and 10.4% up depending on the weekday it was run.
+
+**Diagnosis.** The prompts sent rows in cents and left Claude to add, compare and convert them. It gets short copies right and long sums wrong. Telling it not to add was not enough. An example impact in the insights prompt was itself a worked-out figure, so the model kept working them out. Asked what one dish sold in a week it had no total for, chat made up a figure for each day. Marketing was given order counts it had no use for, and told to write with "urgency or a relaunch angle" when sales fell. The forecast drew one straight trend line through the days, so busy weekends near the end of the window looked like growth.
+
+**Fix.** `salesFigures.ts` works out every total, average and change and writes them in dollars. Chat can ask for the total of any dates, for the restaurant or one dish, through the `total_sales` tool. `figuresNotIn` checks each dollar amount and percentage against the data. An insight that fails is dropped, and a chat answer that fails goes back to Claude to correct. Marketing gets only the trend, kept apart from the captions, and may not describe ingredients or preparation. The forecast now fits a usual level for each weekday along with the trend.
+
+**Lesson.** Give a language model finished numbers and check what it quotes against them. Read its answers next to the real figures, because a wrong amount is written just as confidently as a right one.
