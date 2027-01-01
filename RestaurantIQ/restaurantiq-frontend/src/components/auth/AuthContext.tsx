@@ -27,6 +27,15 @@ export const useAuth = () => {
   return context;
 };
 
+/**
+ * Supabase reports the session again each time the tab becomes visible and after
+ * each token refresh. Pages reload when `session` changes, which would clear what
+ * the user typed or generated, so keep the same object while it is the same user.
+ * Requests are not affected: they read the latest token from Supabase.
+ */
+const keepSameUser = (next: Session | null) => (prev: Session | null) =>
+  prev && prev.user.id === next?.user.id ? prev : next;
+
 interface AuthProviderProps {
   children: React.ReactNode;
 }
@@ -44,7 +53,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // The demo can open while Supabase is still answering. Its late "nobody is
       // signed in" must not close the demo again.
       if (cancelled || (isDemoActive() && session !== DEMO_SESSION)) return;
-      setSession(session);
+      setSession(keepSameUser(session));
       setUser(session?.user ?? null);
       setLoading(false);
     });
@@ -54,7 +63,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       async (_event, session) => {
         // Supabase reports its own session, or none, while the demo is open.
         if (cancelled || isDemoActive()) return;
-        setSession(session);
+        setSession(keepSameUser(session));
         setUser(session?.user ?? null);
         setLoading(false);
       }

@@ -303,3 +303,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** `salesFigures.ts` works out every total, average and change and writes them in dollars. Chat can ask for the total of any dates, for the restaurant or one dish, through the `total_sales` tool. `figuresNotIn` checks each dollar amount and percentage against the data. An insight that fails is dropped, and a chat answer that fails goes back to Claude to correct. Marketing gets only the trend, kept apart from the captions, and may not describe ingredients or preparation. The forecast now fits a usual level for each weekday along with the trend.
 
 **Lesson.** Give a language model finished numbers and check what it quotes against them. Read its answers next to the real figures, because a wrong amount is written just as confidently as a right one.
+
+---
+
+### 26. Coming back to the tab cleared the page
+
+**Symptom.** Found while trying the marketing page on the live site. An owner who copied one caption, pasted it into Instagram and came back found the other captions gone. A half-typed chat message was lost the same way. On the same page, promo ideas offered sandwiches and dips that are not on the menu, and one hashtag was "#comfort food", which posts as "#comfort".
+
+**Diagnosis.** Supabase sends `SIGNED_IN` with a new session object each time the tab becomes visible. `RestaurantContext` loads the restaurant again when `session` changes, and `RequireRestaurant` shows "Loading…" in place of the page while it does, which throws away the page's state. The promo ideas were invented because the prompt asked for bundles without saying what else the restaurant sells. Sending the names fixed that and caused a new fault: the model guessed the other prices, and once offered a bundle for $26 that costs $23.75 bought separately.
+
+**Fix.** `AuthContext` keeps the same session object while the user is the same. Requests already read the current token from Supabase. The unread alert count had been updating only because of the reload, so it now checks again by itself through `useTabReturns`. Marketing now gets the names of the other menu items, and gives deals only as an amount or a percentage off. An idea that quotes more than the item's own price is dropped. Spaces and punctuation are removed from hashtags.
+
+**Lesson.** Leave the tab and come back when testing a page that holds unsaved work. After giving a model new information, read its answers again for what it now makes up.

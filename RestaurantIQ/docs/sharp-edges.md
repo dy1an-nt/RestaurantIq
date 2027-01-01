@@ -123,6 +123,11 @@ block, add it to this list in the same PR. Paths are under
   come back as $0. Then check the figures in the answer. Example values in prompts
   and tool descriptions matter too, because the model copies how they were made.
   (`services/salesFigures.ts`, `services/figuresNotIn.ts`, bug #25 in `bugs.md`.)
+- **Tell Claude what it may name, and it will guess the rest.** Asked for bundles
+  without the menu, it offered sandwiches the restaurant does not sell. Given the
+  menu's names, it guessed their prices. Say in the prompt what it has not been
+  told, and check in code what can be checked. (`services/marketingService.ts`,
+  bug #26 in `bugs.md`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 - **Check the row again when you write after a network call.** The owner can
@@ -261,6 +266,14 @@ block, add it to this list in the same PR. Paths are under
   flag checked before `setState`, cleared in cleanup.
 - **Stale closures in contexts.** `useCallback`/`useEffect` deps must include `session`
   (or whatever is read from another context), or sign-out leaves stale data.
+- **Supabase reports the session again whenever the tab becomes visible.** It sends
+  `SIGNED_IN` with a new object for the same user, and `TOKEN_REFRESHED` does the
+  same about once an hour. An effect that depends on `session` then runs again, and
+  a loading state above the page unmounts it. `AuthContext` keeps the old object
+  while the user is the same, so the token on the context's `session` can be out of
+  date. Read the token through `currentSession()`. To load something again when the
+  user comes back, add `useTabReturns()` to that effect. (`keepSameUser` in
+  `components/auth/AuthContext.tsx`, bug #26 in `bugs.md`.)
 - **Auth tokens come from `session.access_token`.** `user.getIdToken()` is Firebase API —
   it doesn't exist on Supabase users.
 - **Tailwind JIT tree-shakes dynamic class names.** Never build class strings at runtime
