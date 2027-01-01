@@ -1,6 +1,6 @@
 /**
- * Tests for the SQL functions in migration 035, against a real local Postgres
- * that has the migration applied.
+ * Tests for the SQL functions in migrations 035 and 040, against a real local
+ * Postgres that has them applied.
  *
  *   npm run test:db     (needs a local Supabase and .env.bench)
  *
@@ -129,6 +129,40 @@ it('saves the question before the reply and moves the conversation up', async ()
   expect(rows.map((r) => r.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
   expect(new Set(rows.map((r) => r.t)).size).toBe(4);
   expect(await updatedAt(a.conversationId)).toBe(rows[3].t);
+});
+
+describe('conversation title', () => {
+  const ask = (t: Tenant, question: string) =>
+    value("SELECT save_chat_exchange($1, $2, $3, 'answer', '{}', 10, 5) AS r", [
+      t.restaurantId,
+      t.conversationId,
+      question,
+    ]);
+  const title = async (t: Tenant) => (await list(t.restaurantId))[0].title;
+
+  it('is the first question, and later questions do not change it', async () => {
+    const a = await createTenant();
+    expect(await title(a)).toBe('New conversation');
+    await ask(a, '  How were\n\nsales  today? ');
+    expect(await title(a)).toBe('How were sales today?');
+    await ask(a, 'And yesterday?');
+    expect(await title(a)).toBe('How were sales today?');
+  });
+
+  it('keeps a name the owner chose', async () => {
+    const a = await createTenant();
+    await db.query("UPDATE chat_conversations SET title = 'Payroll' WHERE id = $1", [a.conversationId]);
+    await ask(a, 'How were sales?');
+    expect(await title(a)).toBe('Payroll');
+  });
+
+  it('shortens a long question to 80 characters', async () => {
+    const [a, b] = [await createTenant(), await createTenant()];
+    await ask(a, 'x'.repeat(80));
+    expect(await title(a)).toBe('x'.repeat(80));
+    await ask(b, 'x'.repeat(2000));
+    expect(await title(b)).toBe(`${'x'.repeat(79)}…`);
+  });
 });
 
 it('saves neither message when the reply cannot be saved', async () => {
