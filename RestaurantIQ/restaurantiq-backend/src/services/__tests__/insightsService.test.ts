@@ -26,6 +26,7 @@ jest.mock('../anthropicService', () => ({
 }));
 
 import { supabase } from '../../db';
+import { utcDateDaysAgo } from '../../lib/dates';
 import { Insight } from '../anthropicService';
 import {
   computeDedupKey,
@@ -51,13 +52,13 @@ const insight = (overrides: Partial<Insight> = {}): Insight => ({
 
 /** Seed enough daily_summaries that generation proceeds (≥3 rows in window). */
 const seedSummaries = () => {
-  const today = new Date().toISOString().split('T')[0];
+  const yesterday = utcDateDaysAgo(1);
   fake.__seed(
     'daily_summaries',
     [1, 2, 3].map((n) => ({
       restaurant_id: RESTAURANT,
       menu_item_id: `item-${n}`,
-      date: today,
+      date: yesterday,
       total_quantity: n,
       total_revenue_cents: n * 1000,
       total_orders: n,

@@ -108,7 +108,10 @@ block, add it to this list in the same PR. Paths are under
   before today, give them the same length, and test with no sales today.
   (`fetchItemStats` in `services/alertsService.ts`, `buildForecast` in
   `services/forecastService.ts` and the trend in `routes/menuItems.ts`, bug #24
-  in `bugs.md`.)
+  in `bugs.md`.) The same goes for data sent to Claude. Leave today out, or mark
+  it unfinished and say so in the prompt. (`fetchInsightInputs` in
+  `services/insightsService.ts`, `buildChatContext` in
+  `services/chatDataContextBuilder.ts`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 - **Check the row again when you write after a network call.** The owner can

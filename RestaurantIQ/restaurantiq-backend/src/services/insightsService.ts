@@ -102,7 +102,11 @@ export const computeDedupKey = (insight: Insight): string => {
 export const fetchInsightInputs = async (
   restaurantId: string,
 ): Promise<{ rows: SummaryRow[]; meta: InsightsMeta }> => {
-  const sinceStr = utcDateDaysAgo(30);
+  // The 30 full days before today. The model compares recent weeks, and today's
+  // sales are still coming in, so including them reads as a drop.
+  const now = new Date();
+  const sinceStr = utcDateDaysAgo(30, now);
+  const untilStr = utcDateDaysAgo(1, now);
 
   const rows = await selectAllPaged<SummaryRow>((from, to) =>
     supabase
@@ -112,6 +116,7 @@ export const fetchInsightInputs = async (
       )
       .eq('restaurant_id', restaurantId)
       .gte('date', sinceStr)
+      .lte('date', untilStr)
       .order('date', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to),
@@ -120,7 +125,7 @@ export const fetchInsightInputs = async (
 
   const distinctDays = new Set(rows.map((r) => r.date)).size;
   const distinctItems = new Set(rows.map((r) => r.menu_item_id).filter(Boolean)).size;
-  const ordersAnalyzed = Array.from(orderCounts.values()).reduce((sum, n) => sum + n, 0);
+  const ordersAnalyzed = Array.from(orderCounts).reduce((sum, [day, n]) => (day <= untilStr ? sum + n : sum), 0);
   const confidence: InsightsMeta['confidence'] =
     distinctDays >= 21 ? 'high' : distinctDays >= 10 ? 'medium' : 'low';
 
@@ -128,7 +133,7 @@ export const fetchInsightInputs = async (
     generatedAt: new Date().toISOString(),
     periodDays: 30,
     rangeStart: sinceStr,
-    rangeEnd: utcDateDaysAgo(0),
+    rangeEnd: untilStr,
     daysWithData: distinctDays,
     itemsAnalyzed: distinctItems,
     ordersAnalyzed,

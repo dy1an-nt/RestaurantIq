@@ -1,4 +1,5 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
+import { utcDateDaysAgo } from '../lib/dates';
 
 export interface MarketingResult {
   captions: string[];
@@ -62,6 +63,32 @@ Rules:
 
 You must call the generate_marketing_copy tool with your output. Do not output any text outside the tool call.`;
 
+/**
+ * The last 14 full days of sales against the 14 before. Today is left out
+ * because its sales are still coming in. Split by date, not by row, because a
+ * day with no sales has no row. A new item has no trend yet: its earlier period
+ * is short or empty, which would always read as growth in the owner's captions.
+ */
+function salesTrend(
+  summaries: Array<{ date: string; total_revenue_cents: number }>,
+): 'flat' | 'trending up' | 'trending down' | 'not enough history' {
+  const now = new Date();
+  const today = utcDateDaysAgo(0, now);
+  const recentFrom = utcDateDaysAgo(14, now);
+  const priorFrom = utcDateDaysAgo(28, now);
+  if (!summaries.some((s) => s.date <= priorFrom)) return 'not enough history';
+
+  let recent = 0;
+  let prior = 0;
+  for (const s of summaries) {
+    if (s.date >= recentFrom && s.date < today) recent += s.total_revenue_cents;
+    else if (s.date >= priorFrom && s.date < recentFrom) prior += s.total_revenue_cents;
+  }
+  if (recent > prior * 1.05) return 'trending up';
+  if (recent < prior * 0.95) return 'trending down';
+  return 'flat';
+}
+
 export async function generateMarketingCopy(params: {
   item: { name: string; category: string; price_cents: number };
   tone: string;
@@ -76,18 +103,10 @@ export async function generateMarketingCopy(params: {
 }): Promise<MarketingResult> {
   const { item, tone, platform, summaries, alerts } = params;
 
-  // Aggregate totals and compute trend from first half vs second half of the window.
   const totalOrders = summaries.reduce((sum, s) => sum + s.total_orders, 0);
   const totalRevenueCents = summaries.reduce((sum, s) => sum + s.total_revenue_cents, 0);
 
-  let trend = 'flat';
-  if (summaries.length >= 2) {
-    const mid = Math.floor(summaries.length / 2);
-    const firstHalf = summaries.slice(0, mid).reduce((sum, s) => sum + s.total_revenue_cents, 0);
-    const secondHalf = summaries.slice(mid).reduce((sum, s) => sum + s.total_revenue_cents, 0);
-    if (secondHalf > firstHalf * 1.05) trend = 'trending up';
-    else if (secondHalf < firstHalf * 0.95) trend = 'trending down';
-  }
+  const trend = salesTrend(summaries);
 
   const priceInDollars = (item.price_cents / 100).toFixed(2);
   const revenueInDollars = (totalRevenueCents / 100).toFixed(2);
