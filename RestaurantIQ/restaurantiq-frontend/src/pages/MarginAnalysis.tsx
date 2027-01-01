@@ -41,6 +41,7 @@ interface MarginsData {
   repricingCandidates: MarginItem[];
   lowVelocityPremiumItems: MarginItem[];
   healthyPerformers: MarginItem[];
+  topProfitItems: MarginItem[];
   missingCostItems: MissingCostItem[];
 }
 
@@ -226,27 +227,10 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
       ? 'text-warn'
       : 'text-neg';
 
-  const allItems: MarginItem[] = [];
-  if (data) {
-    const seen = new Set<string>();
-    for (const item of [
-      ...data.negativeMarginItems,
-      ...data.repricingCandidates,
-      ...data.lowVelocityPremiumItems,
-      ...data.healthyPerformers,
-    ]) {
-      if (!seen.has(item.id)) {
-        seen.add(item.id);
-        allItems.push(item);
-      }
-    }
-  }
-
-  const chartData = allItems
-    .filter((item) => item.profit_30d_cents > 0)
-    .sort((a, b) => b.profit_30d_cents - a.profit_30d_cents)
-    .slice(0, 10)
-    .map((item) => ({ name: item.name, profit: item.profit_30d_cents }));
+  const chartData = (data?.topProfitItems ?? []).map((item) => ({
+    name: item.name,
+    profit: item.profit_30d_cents,
+  }));
 
   return (
     <div className="space-y-8">
@@ -350,7 +334,7 @@ const MarginAnalysis = ({ embedded = false }: { embedded?: boolean }) => {
                     formatter={(v) => formatCents(Number(v))}
                     contentStyle={{ borderRadius: '8px', border: '1px solid #e4e7ec', fontSize: '13px' }}
                   />
-                  <Bar dataKey="profit" fill="#1e3a5f" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="profit" fill="#f26b21" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

@@ -15,8 +15,9 @@ interface Props {
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// Per the approved tweak: exactly 3 navy shades (5 looked jumbled).
-const SHADES = ['rgba(30,58,95,0.10)', 'rgba(30,58,95,0.42)', 'rgba(30,58,95,0.82)'] as const;
+// Exactly 3 orange shades (5 looked jumbled), from pale to deep orange in wide
+// steps, so the busiest hours stand out.
+const SHADES = ['#fce3d4', '#f7a877', '#d14a08'] as const;
 const EMPTY = '#f6f7f9'; // canvas — no orders in this hour
 
 const formatHour = (h: number): string => {
@@ -25,7 +26,7 @@ const formatHour = (h: number): string => {
   return h < 12 ? `${h}am` : `${h - 12}pm`;
 };
 
-/** Bucket an order count into one of 3 navy shades by share of the busiest hour. */
+/** Bucket an order count into one of 3 orange shades by share of the busiest hour. */
 const orderColor = (orders: number, maxOrders: number): string => {
   if (orders === 0 || maxOrders === 0) return EMPTY;
   const ratio = orders / maxOrders;

@@ -51,8 +51,8 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
       <AreaChart data={chartData} margin={{ top: 6, right: 16, left: 8, bottom: 4 }}>
         <defs>
           <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1e3a5f" stopOpacity={0.14} />
-            <stop offset="100%" stopColor="#1e3a5f" stopOpacity={0} />
+            <stop offset="0%" stopColor="#f26b21" stopOpacity={0.14} />
+            <stop offset="100%" stopColor="#f26b21" stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid stroke="#eef0f3" vertical={false} />
@@ -82,12 +82,12 @@ const RevenueTrendChart = ({ data, loading }: Props) => {
         <Area
           type="monotone"
           dataKey="revenue"
-          stroke="#1e3a5f"
+          stroke="#f26b21"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
           fill="url(#revFill)"
-          activeDot={{ r: 4.5, fill: '#1e3a5f', stroke: '#fff', strokeWidth: 2 }}
+          activeDot={{ r: 4.5, fill: '#f26b21', stroke: '#fff', strokeWidth: 2 }}
         />
       </AreaChart>
     </ResponsiveContainer>

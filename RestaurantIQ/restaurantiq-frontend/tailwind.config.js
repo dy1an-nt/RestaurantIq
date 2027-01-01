@@ -17,8 +17,8 @@ export default {
           800: '#1b3147',
           900: '#14283f', // sidebar
         },
-        // The one warm accent. Small marks only (badge, alert dot, weekend
-        // bars): never a large fill, and never text on white (3:1 contrast).
+        // The one warm accent, for chart marks and small marks (badge, alert
+        // dot). Never a page or panel fill, and never text on white (3:1 contrast).
         accent: '#f26b21',
         ink: {
           DEFAULT: '#1f2733', // primary text

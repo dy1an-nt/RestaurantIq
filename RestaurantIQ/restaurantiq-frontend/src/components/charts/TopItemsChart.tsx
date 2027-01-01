@@ -40,7 +40,7 @@ const TopItemsChart = ({ data, loading }: Props) => {
           </span>
           <span className="block h-3 bg-canvas rounded-sm overflow-hidden">
             <span
-              className="block h-full rounded-sm bg-navy-700"
+              className="block h-full rounded-sm bg-accent"
               style={{ width: `${(r.revenue_cents / max) * 100}%` }}
             />
           </span>
