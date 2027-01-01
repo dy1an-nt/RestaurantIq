@@ -25,7 +25,8 @@ export interface ChatContextMeta {
 export interface ChatContext {
   restaurant: { name: string };
   date_range: { from: string; to: string };
-  daily_revenue: Array<{ date: string; revenue_cents: number; orders: number }>;
+  /** `unfinished` marks today, whose sales are still coming in. */
+  daily_revenue: Array<{ date: string; revenue_cents: number; orders: number; unfinished?: true }>;
   top_items_by_revenue_30d: Array<{ name: string; category: string; revenue_cents: number; units: number }>;
   bottom_items_by_revenue_30d: Array<{ name: string; category: string; revenue_cents: number; units: number }>;
   category_breakdown_30d: Array<{ category: string; revenue_cents: number; units: number; item_count: number }>;
@@ -131,7 +132,12 @@ export async function buildChatContext(
     dailyRevMap.set(row.date, (dailyRevMap.get(row.date) ?? 0) + (row.total_revenue_cents ?? 0));
   }
   const daily_revenue = Array.from(dailyRevMap.entries())
-    .map(([date, revenue_cents]) => ({ date, revenue_cents, orders: orderCounts.get(date) ?? 0 }))
+    .map(([date, revenue_cents]) => ({
+      date,
+      revenue_cents,
+      orders: orderCounts.get(date) ?? 0,
+      ...(date === todayStr ? { unfinished: true as const } : {}),
+    }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const context: ChatContext = {

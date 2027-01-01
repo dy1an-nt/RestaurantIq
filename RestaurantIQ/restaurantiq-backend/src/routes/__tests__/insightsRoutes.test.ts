@@ -40,6 +40,7 @@ import jwt from 'jsonwebtoken';
 import { supabase } from '../../db';
 import { errorHandler } from '../../middleware/errorHandler';
 import insightsRouter from '../insights';
+import { utcDateDaysAgo } from '../../lib/dates';
 
 const fake = supabase as any;
 
@@ -174,13 +175,13 @@ describe('GET /api/insights', () => {
 describe('POST /api/insights/refresh', () => {
   it('generates, persists, and returns the fresh list', async () => {
     seedTenants();
-    const today = new Date().toISOString().split('T')[0];
+    const yesterday = utcDateDaysAgo(1);
     fake.__seed(
       'daily_summaries',
       [1, 2, 3].map((n) => ({
         restaurant_id: REST_A,
         menu_item_id: `item-${n}`,
-        date: today,
+        date: yesterday,
         total_quantity: n,
         total_revenue_cents: n * 1000,
         total_orders: n,
