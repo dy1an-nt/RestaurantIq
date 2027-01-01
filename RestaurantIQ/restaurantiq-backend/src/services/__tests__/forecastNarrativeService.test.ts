@@ -29,7 +29,7 @@ const sentItems = async (count: number): Promise<string[]> => {
     usage: { input_tokens: 1, output_tokens: 1 },
   });
   await generateForecastNarrative(Array.from({ length: count }, (_, i) => item(i)));
-  return JSON.parse(create.mock.lastCall[0].messages[0].content).map((i: { name: string }) => i.name);
+  return JSON.parse(create.mock.lastCall[0].messages[0].content).items.map((i: { name: string }) => i.name);
 };
 
 it('sends every item in its given order when they fit', async () => {

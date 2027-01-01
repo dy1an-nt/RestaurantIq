@@ -51,4 +51,25 @@ describe('buildForecast', () => {
       forecast((ago) => ((ago >= 2 && ago <= 14) || ago === day ? 10 : 0)).items.length === 1;
     expect([0, 1, 28, 29].map(hasEnoughWith)).toEqual([false, true, true, false]);
   });
+
+  it('predicts no change for the same week every week, on any day of the week', () => {
+    // Busy Friday to Sunday. A plain trend line reads where the weekends fall as growth or decline.
+    const byWeekday = [14, 6, 6, 6, 6, 10, 12];
+    jest.useFakeTimers();
+    try {
+      for (let day = 1; day <= 7; day++) {
+        jest.setSystemTime(new Date(Date.UTC(2026, 5, day, 12)));
+        const { items } = forecast((ago) => byWeekday[new Date(utcDateDaysAgo(ago)).getUTCDay()]);
+        expect(items[0]).toMatchObject({ actual_units_last_7d: 60, projected_units_next_7d: 60, trend_direction: 'flat' });
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('continues a steady rise', () => {
+    // One more unit each day: 22 to 28 in the last 7 days, so 29 to 35 in the next 7.
+    const { items } = forecast((ago) => Math.max(0, 29 - ago));
+    expect(items[0]).toMatchObject({ actual_units_last_7d: 175, projected_units_next_7d: 224, trend_direction: 'up' });
+  });
 });

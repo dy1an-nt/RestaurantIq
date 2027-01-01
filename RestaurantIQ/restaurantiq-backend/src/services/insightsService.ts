@@ -26,8 +26,8 @@ import {
   Insight,
   InsightPriority,
   PRIORITY_RANK,
-  SummaryRow,
 } from './anthropicService';
+import type { SalesRow } from './salesFigures';
 import { fetchDailyOrderCounts } from './dailyOrderCounts';
 import { utcDateDaysAgo } from '../lib/dates';
 import { selectAllPaged } from '../lib/selectAllPaged';
@@ -101,18 +101,18 @@ export const computeDedupKey = (insight: Insight): string => {
 
 export const fetchInsightInputs = async (
   restaurantId: string,
-): Promise<{ rows: SummaryRow[]; meta: InsightsMeta }> => {
+): Promise<{ rows: SalesRow[]; orderCounts: Map<string, number>; meta: InsightsMeta }> => {
   // The 30 full days before today. The model compares recent weeks, and today's
   // sales are still coming in, so including them reads as a drop.
   const now = new Date();
   const sinceStr = utcDateDaysAgo(30, now);
   const untilStr = utcDateDaysAgo(1, now);
 
-  const rows = await selectAllPaged<SummaryRow>((from, to) =>
+  const rows = await selectAllPaged<SalesRow>((from, to) =>
     supabase
       .from('daily_summaries')
       .select(
-        'menu_item_id, date, total_quantity, total_revenue_cents, total_orders, menu_items(name, category)',
+        'menu_item_id, date, total_quantity, total_revenue_cents, menu_items(name, category)',
       )
       .eq('restaurant_id', restaurantId)
       .gte('date', sinceStr)
@@ -141,7 +141,7 @@ export const fetchInsightInputs = async (
     source: 'Square + DoorDash sales',
   };
 
-  return { rows, meta };
+  return { rows, orderCounts, meta };
 };
 
 // ── Generation state ─────────────────────────────────────────────────────────
@@ -228,7 +228,7 @@ export const generateAndPersistInsights = async (
     if (age < minGenerationIntervalMs()) return { generated: false, reason: 'fresh' };
   }
 
-  const { rows, meta } = await fetchInsightInputs(restaurantId);
+  const { rows, orderCounts, meta } = await fetchInsightInputs(restaurantId);
 
   // Under 3 days of data: don't call Claude and don't store placeholder rows.
   // The read path synthesizes the "not enough data yet" fallback. State is
@@ -238,7 +238,7 @@ export const generateAndPersistInsights = async (
     return { generated: false, reason: 'insufficient_data' };
   }
 
-  const { insights } = await generateInsights(rows);
+  const { insights } = await generateInsights(rows, orderCounts);
 
   const dedupKeys = insights.map(computeDedupKey);
   const { data: existingRows, error: existErr } = await supabase

@@ -1,15 +1,8 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
 import { z } from 'zod';
+import { figuresNotIn } from './figuresNotIn';
 import { buildInsightsMessage } from './insightsMessage';
-
-export interface SummaryRow {
-  menu_item_id: string | null;
-  date: string;
-  total_quantity: number;
-  total_revenue_cents: number;
-  total_orders: number;
-  menu_items: { name: string; category: string } | null;
-}
+import type { SalesRow } from './salesFigures';
 
 // Where an owner should go to investigate an insight. Maps 1:1 to a real route
 // in the frontend (see InsightsPanel LINK_CONFIG) — keep these in sync.
@@ -137,12 +130,15 @@ const INSIGHTS_TOOL: Anthropic.Tool = {
             },
             metric: {
               type: 'string',
-              description: 'The specific number(s) or trend cited as evidence, e.g. "$1,440 → $1,108 (-23%)".',
+              description:
+                'The evidence, with every figure copied from the data, e.g. ' +
+                '"$1,108.00 in the last 14 days, -$332.00 (-23.1%) on the 14 before".',
             },
             impact: {
               type: 'string',
               description:
-                'Expected business impact in concrete terms, e.g. "~$2,000/week at risk" or "+8% attach rate".',
+                'What is at stake, using one dollar figure copied from the data with the period it covers, e.g. ' +
+                '"$332.00 less over 14 days". Never a figure per day, per week or per year that you worked out.',
             },
             action: {
               type: 'string',
@@ -171,17 +167,17 @@ const INSIGHTS_TOOL: Anthropic.Tool = {
   },
 };
 
-// Intentionally verbose (>1024 tokens) to satisfy Haiku's minimum cacheable prefix length.
-const SYSTEM_PROMPT = `You are an expert restaurant operations analyst. Your job is to analyze daily sales data \
+const SYSTEM_PROMPT = `You are an expert restaurant operations analyst. Your job is to analyze sales figures \
 for a restaurant and surface the most actionable insights for the owner or manager.
 
-You will receive a JSON array of daily sales summaries, each containing:
-- date: ISO date string (YYYY-MM-DD)
-- menu_item_name: the name of the menu item (or "Unknown" if unavailable)
-- menu_item_category: the item's menu category (Appetizers, Mains, Desserts, Drinks, etc.)
-- total_quantity: number of units sold that day
-- total_revenue_cents: total revenue in cents — divide by 100 to get dollars
-- total_orders: number of orders that included this item
+You will receive a JSON object. Every amount is already in dollars and every total is already added up:
+- dates: the exact dates each period covers. All periods end yesterday
+- restaurant: the whole restaurant's revenue, orders and average order value for each period. change_7_days compares the last \
+7 days with the 7 before, and change_14_days compares the last 14 with the 14 before
+- average_by_weekday: average revenue and orders for each day of the week
+- items: the same periods for each menu item, best seller first, with units sold and average_price
+- daily_totals: the whole restaurant's revenue and orders for each day, and how its revenue compares with \
+an average day of that weekday. A day with no sales has no entry
 
 Your task is to identify 3–6 of the MOST VALUABLE insights. Fewer, sharper insights beat a long list \
 of equally-weighted observations — a busy owner should be able to read every one between services. \
@@ -190,43 +186,45 @@ Prefer distinct categories, but never pad the list to hit a count.
 Each insight has SIX fields the owner reads in order. Keep each one short:
 - title: the headline, under 10 words, no numbers.
 - explanation: ONE sentence — what is happening and why it matters.
-- metric: the supporting number(s), e.g. "$1,440 → $1,108 (-23%) over 14 days".
-- impact: the expected business impact in concrete terms, e.g. "~$2,000/week at risk".
+- metric: the supporting number(s), e.g. "$1,108.00 in the last 14 days, -$332.00 (-23.1%) on the 14 before".
+- impact: what is at stake, using one dollar figure copied from the data with the period it covers, \
+e.g. "$332.00 less over 14 days".
 - action: ONE next step the owner can take, phrased as an imperative.
 - priority + link: see below.
+Fill in category and menu_item_name for every insight too.
 
 Guidelines for high-quality insights:
 
-1. Be specific — cite actual numbers in the metric field. Never say "sales are down"; say \
-"BBQ Ribs revenue fell 23% over 14 days ($1,440 → $1,108)."
+1. Copy every number exactly as it is written in the data. Never add, subtract, average, round, project or \
+estimate one yourself, because the owner will act on it. That rules out turning a 7-day change into a daily, \
+monthly or yearly one, and adding weekdays together. If a number you want is not in the data, leave it out.
 
-2. Be actionable — the action field must tell the owner what to DO. \
+2. Be specific. Never say "sales are down"; say how much, for which item, over which period.
+
+3. Be actionable. The action field must tell the owner what to DO. \
 Bad: "Truffle Fries are popular." Good: "Feature Truffle Fries in this week's social posts."
-
-3. Revenue figures — all monetary data is in cents. Divide by 100 and format with a dollar sign \
-(280000 cents → $2,800) wherever you cite money.
 
 4. Prioritize by business impact — assign priority "high" only to the 1–2 insights with the largest \
 dollars at stake or true urgency; "medium" for act-this-week items; "low" for monitor-only. \
 Order the array most-important first.
 
-5. Trend analysis — compare the most recent 14 days against the prior 14 days where possible, and put \
-the percentage change in the metric field.
+5. Trend analysis: use change_14_days first and change_7_days for anything recent. If a change is \
+missing, sales do not go back far enough to compare, so do not describe a trend.
 
 6. Menu performance — identify top performers worth promoting and underperformers worth cutting, \
-repricing, or repositioning. Flag high-margin items that are underselling.
+repricing, or repositioning.
 
-7. Volume patterns — detect days or date ranges with unusually high or low order counts and use them \
-to suggest staffing or promotional timing.
+7. Volume patterns: use average_by_weekday to suggest staffing or promotional timing, and daily_totals \
+to point out a single unusual day.
 
-8. Anomalies — flag any item whose sales moved more than 20% week-over-week and hypothesize a cause \
-(seasonal shift, placement change, out-of-stock) when the pattern is clear.
+8. Anomalies: flag any item whose change_7_days is more than 20% either way, and quote the item's own change.
 
 9. Link — choose where the owner should investigate: "analytics" for trends and peak hours, "margins" \
 for pricing and cost questions, "forecast" for demand and staffing, "menu" for item-level performance, \
 "alerts" for anomalies that need watching.
 
-10. Data fidelity — do not invent data. Only reference numbers that appear in the data you were given.
+10. Stay within the data. It has no costs, margins, customers, promotions or reasons. Do not call an item \
+high-margin or profitable, and do not state a cause as fact. Suggest what to check instead.
 
 You must call the report_insights tool with your findings. Do not output any text outside the tool call.`;
 
@@ -249,8 +247,11 @@ export const FALLBACK: InsightsResult = {
   ],
 };
 
-export async function generateInsights(summaries: SummaryRow[]): Promise<InsightsResult> {
-  if (summaries.length < 3) return FALLBACK;
+export async function generateInsights(
+  rows: SalesRow[],
+  orderCounts: Map<string, number>,
+): Promise<InsightsResult> {
+  if (rows.length < 3) return FALLBACK;
 
   // Instantiated here (not at module load) so dotenv has already run by the time we read the key.
   const client = new Anthropic();
@@ -258,7 +259,7 @@ export async function generateInsights(summaries: SummaryRow[]): Promise<Insight
   const timer = setTimeout(() => controller.abort(), 25_000);
 
   try {
-    const userMessage = buildInsightsMessage(summaries);
+    const userMessage = buildInsightsMessage(rows, orderCounts);
 
     const response = await client.messages.create(
       {
@@ -293,10 +294,17 @@ export async function generateInsights(summaries: SummaryRow[]): Promise<Insight
     const valid: Insight[] = [];
     for (const item of rawInsights) {
       const parsed = insightSchema.safeParse(item);
-      if (parsed.success) {
+      if (!parsed.success) {
+        const [issue] = parsed.error.issues;
+        console.error('[insights] dropped malformed insight:', issue?.path.join('.'), issue?.message);
+        continue;
+      }
+      // The action is left out because it may suggest a discount.
+      const { title, explanation, metric, impact } = parsed.data;
+      if (figuresNotIn([title, explanation, metric, impact].join(' '), userMessage).length === 0) {
         valid.push(parsed.data);
       } else {
-        console.error('[insights] dropped malformed insight:', parsed.error.issues[0]?.message);
+        console.error('[insights] dropped an insight with a figure that is not in the sales data');
       }
     }
     if (valid.length === 0) throw new Error('No insight in tool output passed schema validation');

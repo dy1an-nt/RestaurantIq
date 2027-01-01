@@ -75,17 +75,35 @@ export async function fetchForecastInputs(restaurantId: string): Promise<Forecas
   return { menuItems, summaries };
 }
 
-// Simple linear regression: returns slope of y over x indices.
-function linearSlope(values: number[]): number {
-  const n = values.length;
-  if (n < 2) return 0;
-  const sumX = (n * (n - 1)) / 2;
-  const sumX2 = (n * (n - 1) * (2 * n - 1)) / 6;
-  const sumY = values.reduce((a, b) => a + b, 0);
-  const sumXY = values.reduce((acc, y, i) => acc + i * y, 0);
-  const denom = n * sumX2 - sumX * sumX;
-  if (denom === 0) return 0;
-  return (n * sumXY - sumX * sumY) / denom;
+/**
+ * Expected total for the `days` days after `values`, one value per day.
+ *
+ * Fits one trend line plus a usual level for each day of the week. A plain trend
+ * line mistakes busy weekends for growth or decline, depending on where they fall
+ * in the window. Needs at least two weeks of values.
+ */
+function projectTotal(values: number[], days: number): number {
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const weekdays = Array.from({ length: 7 }, (_, w) => {
+    const indexes = values.map((_v, i) => i).filter((i) => i % 7 === w);
+    return { x: mean(indexes), y: mean(indexes.map((i) => values[i])) };
+  });
+
+  let rise = 0;
+  let run = 0;
+  values.forEach((value, i) => {
+    const usual = weekdays[i % 7];
+    rise += (i - usual.x) * (value - usual.y);
+    run += (i - usual.x) ** 2;
+  });
+  const slope = rise / run;
+
+  let total = 0;
+  for (let i = values.length; i < values.length + days; i++) {
+    const usual = weekdays[i % 7];
+    total += usual.y + slope * (i - usual.x);
+  }
+  return Math.max(0, total);
 }
 
 export function buildForecast(
@@ -144,18 +162,10 @@ export function buildForecast(
     const trailingQty = trailingDates.map((d) => dayMap.get(d)?.qty ?? 0);
     const trailingRev = trailingDates.map((d) => dayMap.get(d)?.rev ?? 0);
 
-    // Averages over trailing window
-    const avgDailyQty = trailingQty.reduce((a, b) => a + b, 0) / trailingDays;
-    const avgDailyRev = trailingRev.reduce((a, b) => a + b, 0) / trailingDays;
-
-    // Trend slope (units per day)
-    const slope = linearSlope(trailingQty);
-    const midpoint = trailingDays / 2;
-    // Project from midpoint + half projection window out
-    const projectedDailyQty = avgDailyQty + slope * (midpoint + projectionDays / 2);
-    const projectedDailyRev = avgDailyRev > 0 && avgDailyQty > 0
-      ? (avgDailyRev / avgDailyQty) * Math.max(0, projectedDailyQty)
-      : 0;
+    const projectedQty = projectTotal(trailingQty, projectionDays);
+    const soldQty = trailingQty.reduce((a, b) => a + b, 0);
+    const soldRev = trailingRev.reduce((a, b) => a + b, 0);
+    const projectedRev = soldQty > 0 ? (soldRev / soldQty) * projectedQty : 0;
 
     // Last 7d actuals
     // Quantities can be fractional (sold by weight), so drop floating-point noise.
@@ -167,8 +177,8 @@ export function buildForecast(
     );
 
     // Raw projections for next 7d
-    let projected_units_next_7d = Math.round(Math.max(0, projectedDailyQty * projectionDays));
-    let projected_revenue_next_7d_cents = Math.round(Math.max(0, projectedDailyRev * projectionDays));
+    let projected_units_next_7d = Math.round(projectedQty);
+    let projected_revenue_next_7d_cents = Math.round(projectedRev);
 
     // Cap swing at ±50% vs last 7d actual to prevent wild extrapolation
     if (actual_units_last_7d > 0) {

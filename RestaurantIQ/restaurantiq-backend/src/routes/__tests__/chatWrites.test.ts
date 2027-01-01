@@ -14,7 +14,12 @@ jest.mock('../../middleware/rateLimit', () => ({
 }));
 
 jest.mock('../../services/chatDataContextBuilder', () => ({
-  buildChatContext: async () => ({ context: {}, meta: { daysWithData: 30 } }),
+  buildChatContext: async () => ({
+    context: {},
+    meta: { daysWithData: 30 },
+    totalFor: (ranges: object[], itemName?: string) =>
+      itemName === 'Lasagna' ? { error: 'No such item.' } : ranges.map((range) => ({ ...range, revenue: '$3,627.95' })),
+  }),
 }));
 
 const createMessageMock = jest.fn();
@@ -140,6 +145,103 @@ describe('POST /api/chat/conversations/:id/messages', () => {
     const saved = fake.__rows('chat_messages');
     expect(saved.map((m: any) => m.role)).toEqual(['user', 'assistant']);
     expect(saved[0].content).toBe('What sells?');
+  });
+
+  it('gives Claude a total it asks for, and saves only the final answer', async () => {
+    fake.__seed('chat_conversations', [conversation('conv-a', 'rest-a')]);
+    const range = { from: '2026-12-24', to: '2026-12-26' };
+    createMessageMock
+      .mockResolvedValueOnce({
+        content: [{ type: 'tool_use', id: 'call-1', name: 'total_sales', input: { ranges: [range] } }],
+        usage: { input_tokens: 10, output_tokens: 1 },
+      })
+      .mockResolvedValueOnce({
+        content: [{ type: 'tool_use', id: 'call-2', name: 'answer_question', input: { answer: 'You made $3,627.95.' } }],
+        usage: { input_tokens: 20, output_tokens: 2 },
+      });
+
+    const res = await send('conv-a');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.message.content).toBe('You made $3,627.95.');
+    const second = createMessageMock.mock.lastCall[0];
+    const [result] = second.messages[second.messages.length - 1].content;
+    expect(result).toMatchObject({ type: 'tool_result', tool_use_id: 'call-1' });
+    expect(JSON.parse(result.content)).toEqual([{ ...range, revenue: '$3,627.95' }]);
+    const saved = fake.__rows('chat_messages');
+    expect(saved).toHaveLength(2);
+    expect(saved[1]).toMatchObject({ input_tokens: 30, output_tokens: 3 });
+  });
+
+  it('makes Claude answer after three totals', async () => {
+    fake.__seed('chat_conversations', [conversation('conv-a', 'rest-a')]);
+    const before = createMessageMock.mock.calls.length;
+    createMessageMock.mockImplementation(async (body: any) => ({
+      content: [
+        body.tool_choice.type === 'any'
+          ? { type: 'tool_use', id: 'call', name: 'total_sales', input: { ranges: [] } }
+          : { type: 'tool_use', id: 'call', name: body.tool_choice.name, input: { answer: 'Done.' } },
+      ],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }));
+
+    const res = await send('conv-a');
+
+    expect(res.body.data.message.content).toBe('Done.');
+    expect(createMessageMock.mock.calls.length - before).toBe(4);
+  });
+
+  it('sends back an answer with a made-up figure, and saves the corrected one', async () => {
+    fake.__seed('chat_conversations', [conversation('conv-a', 'rest-a')]);
+    const answer = (text: string) => ({
+      content: [{ type: 'tool_use', id: text, name: 'answer_question', input: { answer: text } }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+    // An earlier answer is not proof of a figure, and neither is having just been told it is wrong.
+    fake.__seed('chat_messages', [
+      { id: 'm1', restaurant_id: 'rest-a', conversation_id: 'conv-a', role: 'assistant', content: '$262.00', created_at: at(1) },
+    ]);
+    createMessageMock
+      .mockResolvedValueOnce(answer('Fries made $262.00.'))
+      .mockResolvedValueOnce(answer('They made $262.00.'))
+      .mockResolvedValueOnce(answer('Fries sold well.'));
+
+    const res = await send('conv-a');
+
+    expect(res.body.data.message.content).toBe('Fries sold well.');
+    const { messages } = createMessageMock.mock.lastCall[0];
+    expect(messages[messages.length - 1].content[0].content).toContain('not in the data: $262.00');
+  });
+
+  it('lets Claude correct a request it got wrong', async () => {
+    fake.__seed('chat_conversations', [conversation('conv-a', 'rest-a')]);
+    createMessageMock.mockResolvedValueOnce({
+      content: [{ type: 'tool_use', id: 'call-1', name: 'total_sales', input: { ranges: '[{"from":"2026-12-24"}]' } }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+
+    expect((await send('conv-a')).status).toBe(200);
+    const { messages } = createMessageMock.mock.lastCall[0];
+    expect(messages[messages.length - 1].content[0].content).toContain('error');
+  });
+
+  it('tells Claude when the item it asks about has no sales', async () => {
+    fake.__seed('chat_conversations', [conversation('conv-a', 'rest-a')]);
+    createMessageMock.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'tool_use',
+          id: 'call-1',
+          name: 'total_sales',
+          input: { ranges: [{ from: '2026-12-24', to: '2026-12-26' }], item_name: 'Lasagna' },
+        },
+      ],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+
+    expect((await send('conv-a')).status).toBe(200);
+    const { messages } = createMessageMock.mock.lastCall[0];
+    expect(messages[messages.length - 1].content[0].content).toBe('{"error":"No such item."}');
   });
 
   it('saves nothing when the exchange cannot be saved', async () => {

@@ -8,7 +8,7 @@ I separated the forecast from its explanation.
 
 ## Deterministic computation
 
-[`forecastService.ts`](../../restaurantiq-backend/src/services/forecastService.ts) owns the numerical model. It loads restaurant-scoped menu items and daily summaries, then calculates each eligible item's projection with a linear trend over the selected trailing window.
+[`forecastService.ts`](../../restaurantiq-backend/src/services/forecastService.ts) owns the numerical model. It loads restaurant-scoped menu items and daily summaries, then calculates each eligible item's projection over the selected trailing window, from a linear trend and a usual level for each day of the week.
 
 I added guardrails around that simple model:
 
@@ -22,7 +22,7 @@ The clamp is intentionally conservative. Linear regression can extrapolate aggre
 
 ## The LLM's limited role
 
-After TypeScript finishes the forecast, [`forecastNarrativeService.ts`](../../restaurantiq-backend/src/services/forecastNarrativeService.ts) sends only the completed item projections to Claude. The model turns those numbers into a short purchasing summary and action callouts.
+After TypeScript finishes the forecast, [`forecastNarrativeService.ts`](../../restaurantiq-backend/src/services/forecastNarrativeService.ts) sends only the completed projections and their total to Claude, already written in dollars. The model turns those numbers into a short purchasing summary and action callouts.
 
 The request forces a named tool with a defined output shape. The prompt prohibits invented information and requires the narrative to cite projected units and revenue from the supplied data. Claude can explain the forecast, but it cannot choose the projected quantities.
 
@@ -39,7 +39,7 @@ The refresh endpoint is rate-limited. It returns an explicit insufficient-histor
 
 ## Tradeoffs and limits
 
-- Linear regression does not understand holidays, weather, promotions, stockouts, or weekly seasonality.
+- Linear regression does not understand holidays, weather, promotions, or stockouts.
 - Confidence measures available history, not predictive accuracy.
 - The projection clamp reduces extreme mistakes but can also suppress a real demand spike.
 - A better model would need backtesting against held-out weeks before it could justify more complexity.

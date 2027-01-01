@@ -2,17 +2,23 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { getChatUsage, ChatUsage } from '../../lib/chatApi';
 
-export default function DailyCapBanner() {
+interface Props {
+  /** Usage returned with the last answer, which is newer than what this loads. */
+  latest: ChatUsage | null;
+}
+
+export default function DailyCapBanner({ latest }: Props) {
   const { session } = useAuth();
-  const [usage, setUsage] = useState<ChatUsage | null>(null);
+  const [loaded, setLoaded] = useState<ChatUsage | null>(null);
 
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
-    getChatUsage().then((u) => { if (!cancelled) setUsage(u); }).catch(() => {});
+    getChatUsage().then((u) => { if (!cancelled) setLoaded(u); }).catch(() => {});
     return () => { cancelled = true; };
   }, [session]);
 
+  const usage = latest ?? loaded;
   if (!usage) return null;
 
   const { messages_today, daily_cap } = usage;

@@ -40,12 +40,12 @@ export default function MessageThread({ messages, isLoading }: Props) {
             {msg.content}
           </div>
           {msg.role === 'assistant' &&
-            (msg.context_meta.summaries_count || msg.context_meta.menu_items_count) ? (
+            (msg.context_meta.days_count || msg.context_meta.menu_items_count) ? (
             <p className="mt-1 text-xs text-ink-3 px-1">
               Based on:{' '}
               {[
-                msg.context_meta.summaries_count
-                  ? `${msg.context_meta.summaries_count} days of data`
+                msg.context_meta.days_count
+                  ? `${msg.context_meta.days_count} days of data`
                   : null,
                 msg.context_meta.menu_items_count
                   ? `${msg.context_meta.menu_items_count} menu items`
