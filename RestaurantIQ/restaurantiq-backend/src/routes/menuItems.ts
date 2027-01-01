@@ -5,7 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { requireRestaurant } from '../middleware/requireRestaurant';
 import { ApiError } from '../middleware/errorHandler';
-import { utcDateDaysAgo, utcDaysAgo } from '../lib/dates';
+import { utcDateDaysAgo } from '../lib/dates';
 import { selectAllPaged } from '../lib/selectAllPaged';
 
 
@@ -84,7 +84,11 @@ const listMenuItems = async (req: Request, res: Response) => {
   }
 
   const today = new Date();
-  const start14 = utcDaysAgo(14, today);
+  // The trend compares two full 14-day periods. Today is left out because its
+  // sales are still coming in, and an uneven split makes steady sales look down.
+  const todayStr = utcDateDaysAgo(0, today);
+  const recentFrom = utcDateDaysAgo(14, today);
+  const priorFrom = utcDateDaysAgo(28, today);
 
   let summaries: SummaryRow[];
   try {
@@ -109,8 +113,8 @@ const listMenuItems = async (req: Request, res: Response) => {
     const bucket = byItem.get(key) ?? { rev: 0, ord: 0, recentRev: 0, priorRev: 0 };
     bucket.rev += s.total_revenue_cents ?? 0;
     bucket.ord += s.total_orders ?? 0;
-    if (new Date(s.date) >= start14) bucket.recentRev += s.total_revenue_cents ?? 0;
-    else bucket.priorRev += s.total_revenue_cents ?? 0;
+    if (s.date >= recentFrom && s.date < todayStr) bucket.recentRev += s.total_revenue_cents ?? 0;
+    else if (s.date >= priorFrom && s.date < recentFrom) bucket.priorRev += s.total_revenue_cents ?? 0;
     byItem.set(key, bucket);
   }
 
