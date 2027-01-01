@@ -96,8 +96,8 @@ async function writeOrders(fromDaysAgo: number, now: Date, menuIds: Map<string, 
   for (const source of ['square', 'doordash'] as const) {
     await upsertOrders(orders.filter((o) => o.order.source === source), menuIds, source);
   }
-  // Today is written whole. A half-finished day would make every dish look like
-  // it is falling when it is compared with a full week.
+  // Today is written whole. The demo refreshes once a day, so a half-finished
+  // day would leave the daily sales charts ending on a dip until tomorrow.
   await refreshDailySummaries(DEMO_RESTAURANT_ID, {
     from: new Date(`${utcDateDaysAgo(fromDaysAgo, now)}T00:00:00.000Z`),
     to: new Date(`${toUtcDateString(now)}T23:59:59.999Z`),
