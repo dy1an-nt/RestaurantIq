@@ -102,6 +102,12 @@ block, add it to this list in the same PR. Paths are under
   run. Pass dates (`YYYY-MM-DD`) and read from midnight to the next midnight. Test
   with a clock that is not midnight, because midnight hides this. (`recomputeRange`
   in `services/ingestion/persistence.ts`, bug #21 in `bugs.md`.)
+- **Compare full days, and the same number of them.** Today has just started for
+  part of every day, and the UTC day can change in the middle of dinner service.
+  Counting it as a full day makes steady sales look like a drop. End both periods
+  before today, give them the same length, and test with no sales today.
+  (`fetchItemStats` in `services/alertsService.ts` and the trend in
+  `routes/menuItems.ts`, bug #24 in `bugs.md`.)
 - **Two Supabase clients exist**: `db.ts` (canonical) and a legacy one in `server.ts`
   (used only by `restaurantController.ts`). New code uses `db.ts`. Never add a third.
 - **Check the row again when you write after a network call.** The owner can

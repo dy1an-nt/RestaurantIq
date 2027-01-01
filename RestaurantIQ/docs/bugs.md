@@ -279,3 +279,15 @@ A running record of every notable bug found during development: what broke, how 
 **Fix.** Reads that need every row use `selectAllPaged`. Totals that Postgres can work out come from SQL functions (migrations 034, 035 and 037), including the real number of orders per day. With complete data the AI prompts could outgrow the model's limit, so a large menu is summarized before it is sent.
 
 **Lesson.** A total that is too low still looks like a total. Test any read of a growing table with more than 1,000 rows. Before adding up a stored count, check what one unit of it means.
+
+---
+
+### 24. Steady items were reported as falling
+
+**Symptom.** The dashboard marked seven of 13 items "Declining" when two had really dropped by 20%. Alerts said Mushroom Risotto was down 26% in a week when its full days were up 14%.
+
+**Diagnosis.** Both features compared periods of different lengths. The dashboard trend set about 13 days against the 17 before them. Alerts compared 7 days with 7, but the newer 7 included today, which had only just started in UTC and had no sales yet.
+
+**Fix.** The trend compares the last 14 full days with the 14 before, and alerts compare the last 7 full days with the 7 before. Today is in neither. The "zero sales" alert still checks today, so it never claims an item has stopped selling on a day it sold.
+
+**Lesson.** Before comparing two totals, check that they cover the same amount of time. Test with a steady seller and no sales today, because a full set of test days hides the fault.
